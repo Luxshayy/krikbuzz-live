@@ -1,0 +1,150 @@
+import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { api } from '../services/api.js';
+import { applyBall } from '../utils/match.js';
+
+const FEED = 300;
+const cacheKey = (id) => `krikbuzz.match.${id}`;
+const readCache = (id) => { try { return JSON.parse(localStorage.getItem(cacheKey(id))); } catch { return null; } };
+
+const init = { match: null, balls: [], status: 'connecting', viewers: null, error: null, savedAt: null, chat: [], leaderboard: null, settled: null, summary: null };
+
+function reduce(s, a) {
+  switch (a.type) {
+    case 'cache': return s.match ? s : { ...s, match: a.match, balls: a.balls, savedAt: a.savedAt };
+    case 'load': {
+      const balls = a.balls ?? s.balls;
+      return { ...s, balls, match: balls.reduce(applyBall, a.match), error: null, savedAt: null };
+    }
+    case 'ball': {
+      const last = s.balls.at(-1)?.seq ?? 0;
+      if (a.ball.seq <= last) return s;
+      return { ...s, balls: [...s.balls, a.ball].slice(-FEED), match: applyBall(s.match, a.ball) };
+    }
+    case 'commentary': return { ...s, balls: s.balls.map((b) => (b.seq === a.m.ballSeq ? { ...b, commentary: { text: a.m.text, source: a.m.source } } : b)) };
+    case 'chat': return s.chat.some((m) => m.id === a.message.id) ? s : { ...s, chat: [...s.chat, a.message].slice(-200) };
+    case 'chatHistory': return { ...s, chat: a.messages };
+    case 'status': return { ...s, status: a.status };
+    case 'error': return { ...s, error: a.error };
+    default: return { ...s, ...a.patch };
+  }
+}
+
+/**
+ * Snapshot over HTTP, then balls over one WebSocket. The last seq seen is the
+ * only resume state: every reconnect asks for `since=<last seq>`, and any gap
+ * forces a reconnect, so the feed can't silently skip a ball.
+ */
+export function useMatch(id) {
+  const [state, dispatch] = useReducer(reduce, init);
+  const last = useRef(0);
+  const reload = useRef(() => {});
+
+  useEffect(() => {
+    let ws;
+    let timer;
+    let refreshTimer;
+    let silence;
+    let tries = 0;
+    let stopped = false;
+    let loaded = false;
+
+    const cached = readCache(id);
+    if (cached) dispatch({ type: 'cache', ...cached });
+
+    const retry = () => {
+      if (stopped) return;
+      clearTimeout(timer);
+      dispatch({ type: 'status', status: navigator.onLine ? 'reconnecting' : 'offline' });
+      // Random delay, so a server restart doesn't bring everyone back in the same instant.
+      timer = setTimeout(start, Math.min(15_000, 500 * 2 ** tries) * (0.5 + Math.random() / 2));
+      tries += 1;
+    };
+
+    const loadChat = () => api(`/matches/${id}/chat`).then((r) => !stopped && dispatch({ type: 'chatHistory', messages: r.messages })).catch(() => {});
+
+    const refresh = () => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => api(`/matches/${id}`).then((r) => !stopped && dispatch({ type: 'load', match: r.match })).catch(() => {}), 200 + Math.random() * 1200);
+    };
+
+    const watchSilence = () => {
+      clearTimeout(silence);
+      silence = setTimeout(() => ws?.close(), 12_000); // a ball is due every 3 s, so 12 s means a dead link
+    };
+
+    function connect() {
+      const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?matchId=${encodeURIComponent(id)}&since=${last.current}`);
+      ws = socket;
+      watchSilence();
+      socket.onmessage = (event) => {
+        if (stopped || socket !== ws) return;
+        const m = JSON.parse(event.data);
+        watchSilence();
+        if (m.type === 'welcome') {
+          if (m.lastSeq < last.current) { loaded = false; socket.close(); return; } // the server's history was reset, so start over
+          tries = 0;
+          dispatch({ type: 'status', status: 'live' });
+        } else if (m.type === 'ball') {
+          if (m.seq <= last.current) return;
+          if (last.current && m.seq !== last.current + 1) { socket.close(); return; }
+          last.current = m.seq;
+          dispatch({ type: 'ball', ball: m });
+          if (m.overComplete || m.inningsComplete || m.wicket) refresh();
+        } else if (m.type === 'commentary') dispatch({ type: 'commentary', m });
+        else if (m.type === 'chat') dispatch({ type: 'chat', message: m.message });
+        else if (m.type === 'presence') dispatch({ patch: { viewers: m.viewers } });
+        else if (m.type === 'leaderboard') dispatch({ patch: { leaderboard: m.leaderboard, settled: m.settled } });
+        else if (m.type === 'innings_summary') dispatch({ patch: { summary: m.summary } });
+      };
+      socket.onclose = () => { if (socket === ws) { clearTimeout(silence); retry(); } };
+    }
+
+    async function start() {
+      clearTimeout(timer);
+      if (loaded) { connect(); loadChat(); return; }
+      try {
+        const [{ match }, { balls }, { summaries }] = await Promise.all([api(`/matches/${id}`), api(`/matches/${id}/feed`), api(`/matches/${id}/summaries`)]);
+        if (stopped) return;
+        loaded = true;
+        last.current = balls.at(-1)?.seq ?? 0;
+        dispatch({ type: 'load', match, balls });
+        if (summaries[0]) dispatch({ patch: { summary: summaries[0] } });
+        loadChat();
+        connect();
+      } catch (error) {
+        if (stopped) return;
+        dispatch({ type: 'error', error });
+        if (error.status !== 404) retry();
+      }
+    }
+
+    const online = () => { tries = 0; if (!ws || ws.readyState > 1) start(); };
+    const offline = () => { dispatch({ type: 'status', status: 'offline' }); ws?.close(); };
+    const visible = () => { if (document.visibilityState === 'visible') online(); };
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
+    document.addEventListener('visibilitychange', visible);
+    reload.current = () => { tries = 0; start(); };
+    start();
+    return () => {
+      stopped = true;
+      [timer, refreshTimer, silence].forEach(clearTimeout);
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', offline);
+      document.removeEventListener('visibilitychange', visible);
+      ws?.close();
+    };
+  }, [id]);
+
+  // Keep the last known scorecard for offline use.
+  const { match, balls, savedAt } = state;
+  useEffect(() => {
+    if (!match || savedAt) return;
+    try {
+      localStorage.setItem(cacheKey(id), JSON.stringify({ match, balls: balls.slice(-30), savedAt: Date.now() }));
+    } catch { /* storage full or blocked: offline view is optional */ }
+  }, [id, match, balls, savedAt]);
+
+  const addChat = useCallback((message) => dispatch({ type: 'chat', message }), []);
+  return { ...state, addChat, retry: () => reload.current() };
+}
