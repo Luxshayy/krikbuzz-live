@@ -1,0 +1,91 @@
+/**
+ * One call shape for every LLM: generateJson({ system, prompt, schema }) -> object.
+ * Failures are normal here. Callers always have a non-AI path.
+ */
+export class AiUnavailable extends Error {}
+
+const strip = (s) => s.replace(/^```(?:json)?\s*|\s*```$/g, '').trim();
+
+async function post(url, headers, body, timeoutMs) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) {
+    await res.body?.cancel();
+    const err = new Error(`AI provider returned ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  return res.json();
+}
+
+function gemini({ GEMINI_API_KEY: key, GEMINI_MODEL: model }) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  return async ({ system, prompt, schema, timeoutMs }) => {
+    const data = await post(url, { 'x-goog-api-key': key }, {
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: 'application/json', responseSchema: schema },
+    }, timeoutMs);
+    return data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('');
+  };
+}
+
+/** Groq, OpenRouter, Ollama and anything else with an OpenAI-style endpoint. */
+function openai({ AI_BASE_URL: base, AI_API_KEY: key, AI_MODEL: model }) {
+  return async ({ system, prompt, schema, timeoutMs }) => {
+    const data = await post(`${base.replace(/\/$/, '')}/chat/completions`, key ? { authorization: `Bearer ${key}` } : {}, {
+      model,
+      messages: [
+        { role: 'system', content: `${system}\nReply with JSON only, matching this schema: ${JSON.stringify(schema)}` },
+        { role: 'user', content: prompt },
+      ],
+      response_format: { type: 'json_object' },
+      temperature: 0.4,
+    }, timeoutMs);
+    return data.choices?.[0]?.message?.content;
+  };
+}
+
+export class AiProvider {
+  constructor(env, { log, call, now = Date.now } = {}) {
+    this.log = log;
+    this.now = now;
+    this.timeoutMs = env.AI_TIMEOUT_MS ?? 8000;
+    this.call = call ?? { gemini, openai }[env.AI_PROVIDER]?.(env) ?? null;
+    this.failures = 0;
+    this.openUntil = 0;
+  }
+
+  get enabled() {
+    return Boolean(this.call);
+  }
+
+  get available() {
+    return this.enabled && this.now() >= this.openUntil;
+  }
+
+  async generateJson({ system, prompt, schema, validate, timeoutMs = this.timeoutMs, retries = 0 }) {
+    if (!this.available) throw new AiUnavailable('AI is not available');
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const text = await this.call({ system, prompt, schema, timeoutMs });
+        const out = validate.parse(JSON.parse(strip(text ?? '')));
+        this.failures = 0;
+        return out;
+      } catch (err) {
+        // Quota errors open the breaker at once; other faults after three in a row.
+        this.failures += 1;
+        const quota = err.status === 429 || err.status === 401 || err.status === 403;
+        if (quota || this.failures >= 3) {
+          this.openUntil = this.now() + Math.min(600_000, 30_000 * 2 ** Math.min(5, Math.max(0, this.failures - (quota ? 1 : 3))));
+          this.log?.warn({ status: err.status, err: err.message }, 'AI paused; using fallbacks');
+        }
+        if (attempt >= retries || !this.available) throw new AiUnavailable(err.message);
+      }
+    }
+  }
+}
