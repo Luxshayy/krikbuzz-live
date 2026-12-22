@@ -1,15 +1,22 @@
 import { randomUUID } from 'node:crypto';
-import { LeaseHolder } from './lease.js';
+import { hostname } from 'node:os';
+
+const GRACE_MS = 250; // how late a ball may be before a standby bowls it
+const RETRY_MS = 250;
 
 /**
  * Drives one match: bowls on a fixed beat, and runs the jobs that follow a ball
- * (prediction scoring, commentary, innings summary, push). Only the lease holder
- * works, so any number of instances may run this. The jobs never delay a ball.
+ * (prediction scoring, commentary, innings summary, push). The jobs never delay a ball.
+ *
+ * Any number of instances may run this. The one that bowled last is in charge.
+ * The others watch the time since the last ball, and when one is overdue the
+ * first to bowl it takes over. So a crash costs a late beat, not a lease timeout,
+ * and the seq guard means a wrong guess can never produce a duplicate ball.
  */
 export class MatchRunner {
-  constructor({ matchId = 'demo', teams, matches, predictions, commentary, summaries, push, hub, bus, log, intervalMs = 2500, jobsMs = 1000 }) {
+  constructor({ matchId = 'demo', teams, matches, predictions, commentary, summaries, push, hub, bus, log, intervalMs = 2250, jobsMs = 1000 }) {
     Object.assign(this, { matchId, teams, matches, predictions, commentary, summaries, push, hub, bus, log, intervalMs, jobsMs });
-    this.lease = new LeaseHolder(`runner:${matchId}`, randomUUID());
+    this.id = `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`;
     this.leader = false;
     this.running = false;
     this.lastBallAt = null;
@@ -19,8 +26,7 @@ export class MatchRunner {
 
   async start() {
     this.running = true;
-    await this.#renew();
-    this.timers.push(setInterval(() => this.#renew(), 3000), setInterval(() => this.#jobs(), this.jobsMs));
+    this.timers.push(setInterval(() => this.#jobs(), this.jobsMs));
     this.onBall = (m) => {
       if (m.type !== 'ball' || m.matchId !== this.matchId || !this.leader) return;
       if (m.overComplete || m.inningsComplete) this.#job('settle', () => this.predictions.settle(this.matchId));
@@ -30,35 +36,43 @@ export class MatchRunner {
     this.loop = this.#bowlLoop();
   }
 
-  async #renew() {
-    try {
-      const held = await this.lease.acquire();
-      if (held !== this.leader) this.log.info({ matchId: this.matchId, leader: held }, 'match runner leadership changed');
-      this.leader = held;
-    } catch (err) {
-      this.log.error({ err: err.message }, 'lease renewal failed');
-      this.leader = false;
-    }
-  }
-
   async #bowlLoop() {
     let due = Date.now();
     while (this.running) {
-      if (this.leader) {
-        try {
-          await this.matches.bowl(this.matchId);
-          this.lastBallAt = Date.now();
-        } catch (err) {
-          this.log.error({ err: err.message }, 'ball not committed; trying again on the next beat');
+      let wait;
+      try {
+        wait = this.leader ? 0 : await this.#overdueIn();
+        if (wait <= 0) {
+          if (!this.leader) due = Date.now();
+          const ball = await this.matches.bowl(this.matchId, { runner: { id: this.id, after: this.leader ? undefined : this.seen } });
+          this.#lead(Boolean(ball));
+          if (ball) this.lastBallAt = Date.now();
+          // Aim at the beat, not "interval after the last commit", so database latency doesn't stretch the gap.
+          due = Math.max(due + this.intervalMs, Date.now());
+          wait = ball ? due - Date.now() : 0;
         }
+      } catch (err) {
+        this.log.error({ err: err.message }, 'ball not committed; trying again');
+        wait = RETRY_MS;
       }
-      // Aim at the beat, not "interval after the last commit", so database latency doesn't stretch the gap.
-      due = Math.max(due + (this.leader ? this.intervalMs : 500), Date.now());
+      if (!this.running) break;
       await new Promise((resolve) => {
         this.wake = resolve;
-        this.sleep = setTimeout(resolve, due - Date.now());
+        this.sleep = setTimeout(resolve, wait);
       });
     }
+  }
+
+  /** Standby: how long until the next ball is late enough to take over (0 or less means now). */
+  async #overdueIn() {
+    const { seq, bowler, age } = await this.matches.pulse(this.matchId);
+    this.seen = seq;
+    return Math.min(this.intervalMs + (bowler ? GRACE_MS : 0) - age, 500);
+  }
+
+  #lead(leading) {
+    if (leading !== this.leader) this.log.info({ matchId: this.matchId, leader: leading }, 'match runner leadership changed');
+    this.leader = leading;
   }
 
   #jobs() {
@@ -89,7 +103,9 @@ export class MatchRunner {
     clearTimeout(this.sleep);
     this.wake?.();
     await this.loop;
+    this.leader = false;
+    // Hand over before waiting for the jobs, which may be mid-AI-call.
+    await this.matches.release(this.matchId, this.id).catch(() => {});
     await Promise.allSettled(Object.values(this.busy).filter(Boolean));
-    await this.lease.release().catch(() => {});
   }
 }

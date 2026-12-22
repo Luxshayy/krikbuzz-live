@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { LeaderboardEntry, Match, OverResult, Prediction } from '../../src/database/models.js';
-import { LeaseHolder } from '../../src/simulator/lease.js';
 import { boot, range, until } from '../helpers.js';
 
 let t;
@@ -75,14 +74,4 @@ it('the same over can be predicted again in the next loop, and points carry on',
   expect((await predict(fan, { innings: 1, over: 2, bucket: '0-5' })).status).toBe(201);
   const total = await LeaderboardEntry.findOne({ name: 'Right' }).lean();
   expect(total.points).toBe(10);
-});
-
-it('only one owner holds the lease, and it passes on release or expiry', async () => {
-  const [a, b] = [new LeaseHolder('x', 'a', 300), new LeaseHolder('x', 'b', 300)];
-  expect(await Promise.all([a.acquire(), b.acquire()]).then((r) => r.filter(Boolean))).toHaveLength(1);
-  const [holder, other] = (await a.acquire()) ? [a, b] : [b, a];
-  expect(await other.acquire()).toBe(false);
-  await holder.release();
-  expect(await other.acquire()).toBe(true);
-  await until(() => holder.acquire(), 2000);
 });

@@ -63,7 +63,7 @@ export async function startRuntime({ env, log, dbName, redis, aiCall, runner: ru
   let closing = null;
   const close = () => {
     closing ??= (async () => {
-      await runner?.stop(); // releases the lease, so another instance takes over at once
+      await runner?.stop(); // steps down, so another instance takes over on the next beat
       hub?.close();
       if (server) await new Promise((r) => { server.close(r); setTimeout(() => server.closeAllConnections(), 1500).unref(); });
       limiter.close();

@@ -2,7 +2,7 @@ import { WebSocketServer } from 'ws';
 import { Match } from '../database/models.js';
 import { readBalls } from '../modules/matches/ballLog.js';
 
-const RING_SIZE = 600; // about 25 minutes of balls, so a reconnect storm never reaches MongoDB
+const RING_SIZE = 600; // about 22 minutes of balls, so a reconnect storm never reaches MongoDB
 const CHUNK = 50; // replayed balls sent to one fan before others get a turn
 
 /**
@@ -14,7 +14,7 @@ const CHUNK = 50; // replayed balls sent to one fan before others get a turn
  *     that cursor === room.lastSeq, so no ball can slip between replay and live.
  */
 export class Hub {
-  constructor({ bus, log, replay, pollMs = 500, heartbeatMs = 25_000, maxBuffered = 1_000_000 }) {
+  constructor({ bus, log, replay, pollMs = 250, heartbeatMs = 25_000, maxBuffered = 1_000_000 }) {
     Object.assign(this, { bus, log, replay, maxBuffered });
     this.rooms = new Map();
     this.waiting = [];
@@ -83,6 +83,12 @@ export class Hub {
       room.emptySince = Date.now();
     });
 
+    // A fan ahead of this room usually comes from an instance that heard of the
+    // latest balls first. Look them up, or we would rewind and repeat them.
+    if (since > room.lastSeq) {
+      await room.catching; // may have started before their last ball
+      await this.#catchUp(room);
+    }
     if (!Number.isFinite(since)) client.cursor = room.lastSeq;
     else client.cursor = Math.min(Math.max(0, Math.floor(since)), room.lastSeq);
     ws.send(JSON.stringify({ type: 'welcome', matchId: room.matchId, lastSeq: room.lastSeq, replayFrom: client.cursor }));
@@ -150,16 +156,19 @@ export class Hub {
   }
 
   #catchUp(room) {
-    if (room.lastSeq === null) return;
+    if (room.lastSeq === null) return undefined;
     // Forget a room nobody has watched for a while; the next visitor reloads it.
     if (!room.clients.size && Date.now() - room.emptySince > 30_000) {
       this.rooms.delete(room.matchId);
-      return;
+      return undefined;
     }
-    room.catching ??= readBalls(room.matchId, room.lastSeq)
+    room.catching ??= Match.findById(room.matchId).select('seq').lean()
+      // A ball past match.seq isn't official yet: predictions on it are still open.
+      .then(({ seq }) => (seq > room.lastSeq ? readBalls(room.matchId, room.lastSeq, { upTo: seq }) : []))
       .then((balls) => balls.forEach((m) => this.#commit(room, m)))
       .catch((err) => this.log.warn({ err: err.message }, 'ball log poll failed'))
       .finally(() => { room.catching = null; });
+    return room.catching;
   }
 
   #onEvent(msg) {

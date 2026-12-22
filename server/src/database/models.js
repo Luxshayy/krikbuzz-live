@@ -13,16 +13,20 @@ const userSchema = new Schema({
 }, { ...opts, timestamps: true });
 
 // The authoritative snapshot. `seq` is both the sequence watermark and the
-// compare-and-set version: only one writer can move it from N to N+1.
+// compare-and-set version: only one writer can move it from N to N+1. `bowler` is
+// the simulator in charge and `beatAt` is when, by MongoDB's clock, a ball last landed.
 const matchSchema = new Schema({
   _id: String,
   title: { type: String, required: true },
   venue: String,
   seq: { type: Number, required: true, default: 0 },
   state: { type: Mixed, required: true },
+  bowler: String,
+  beatAt: Date,
 }, { ...opts, timestamps: true });
 
 // Immutable event log, and the outbox: anything here is published or recoverable.
+// `delivery` is the engine's input, kept so another process can finish this ball.
 const ballSchema = new Schema({
   matchId: { type: String, required: true },
   seq: { type: Number, required: true, min: 1 },
@@ -31,17 +35,19 @@ const ballSchema = new Schema({
   over: { type: Number, required: true },
   ts: { type: Number, required: true },
   data: { type: Mixed, required: true },
+  delivery: Mixed,
 }, opts);
 ballSchema.index({ matchId: 1, seq: 1 }, { unique: true });
 ballSchema.index({ matchId: 1, loop: 1, seq: 1 });
 
-// Written in the same transaction as the ball that ended the over, so
+// Written before the match moves past the ball that ended the over, so
 // prediction scoring always has a durable trigger.
 const overResultSchema = new Schema({
   matchId: { type: String, required: true },
   loop: { type: Number, required: true },
   innings: { type: Number, required: true },
   over: { type: Number, required: true },
+  seq: { type: Number, required: true },
   runs: { type: Number, required: true },
   wickets: { type: Number, required: true },
   inningsEnd: { type: Boolean, required: true },
@@ -97,7 +103,7 @@ const commentarySchema = new Schema({
 }, opts);
 commentarySchema.index({ matchId: 1, seq: 1 }, { unique: true });
 
-// The final card of each innings, frozen in the ball transaction before the loop moves on.
+// The final card of each innings, frozen before the match moves past its last ball.
 const inningsRecordSchema = new Schema({
   matchId: { type: String, required: true },
   loop: { type: Number, required: true },
@@ -110,7 +116,6 @@ const inningsRecordSchema = new Schema({
 inningsRecordSchema.index({ matchId: 1, loop: 1, innings: 1 }, { unique: true });
 inningsRecordSchema.index({ matchId: 1, seq: -1 });
 
-const leaseSchema = new Schema({ _id: String, owner: String, expiresAt: Date }, opts);
 const settingSchema = new Schema({ _id: String, value: Mixed }, opts);
 
 const pushSchema = new Schema({
@@ -131,7 +136,6 @@ export const LeaderboardEntry = model('LeaderboardEntry', leaderboardSchema);
 export const ChatMessage = model('ChatMessage', chatSchema);
 export const Commentary = model('Commentary', commentarySchema);
 export const InningsRecord = model('InningsRecord', inningsRecordSchema);
-export const Lease = model('Lease', leaseSchema);
 export const Setting = model('Setting', settingSchema);
 export const PushSubscription = model('PushSubscription', pushSchema);
 

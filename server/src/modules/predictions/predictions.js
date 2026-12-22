@@ -65,7 +65,9 @@ export class PredictionService {
 
   /** Score every finished over that is still unsettled. Safe to run twice, or after a crash. */
   async settle(matchId) {
-    const pending = await OverResult.find({ matchId, settled: false }).sort({ loop: 1, innings: 1, over: 1 }).limit(100).lean();
+    // Only overs whose last ball is visible: until then a fan could still be placing a prediction.
+    const { seq } = await Match.findById(matchId).select('seq').lean();
+    const pending = await OverResult.find({ matchId, settled: false, $or: [{ seq: { $lte: seq } }, { seq: null }] }).sort({ loop: 1, innings: 1, over: 1 }).limit(100).lean();
     for (const result of pending) await this.#settleOver(result);
     if (pending.length) {
       const { leaderboard } = await this.leaderboard(matchId, { limit: 10 });

@@ -8,8 +8,8 @@ import mongoose from 'mongoose';
 const VERSION = '7.0.24';
 const PORT = 27027; // saved in the replica set config, so it must not change between runs
 
-/** Throwaway database for tests. */
-export const startTestMongo = () => MongoMemoryReplSet.create({ binary: { version: VERSION }, replSet: { count: 1, storageEngine: 'wiredTiger' } });
+/** Throwaway database for tests. Launch takes 5 to 7 s on a slow disk, too near the default limit of 10. */
+export const startTestMongo = () => MongoMemoryReplSet.create({ binary: { version: VERSION }, instanceOpts: [{ launchTimeout: 60_000 }], replSet: { count: 1, storageEngine: 'wiredTiger' } });
 
 /** Database for `npm start` without MONGODB_URI. Its data survives restarts. */
 export async function startDevMongo(dbPath) {

@@ -86,6 +86,25 @@ it('recovers a ball that was committed but never published', async () => {
   c.close();
 });
 
+it('a fan moving to an instance that is a few balls behind is never sent a ball twice', async () => {
+  const warm = t.ws('matchId=demo');
+  await until(() => warm.all.some((m) => m.type === 'welcome'));
+  const elsewhere = new MatchService({ bus: { publish() {} } }); // another instance, without Redis
+  for (let round = 0; round < 5; round += 1) {
+    let last;
+    for (let i = 0; i < 4; i += 1) last = await elsewhere.bowl('demo');
+    const c = t.ws(`matchId=demo&since=${last.seq}`);
+    await until(() => c.all.some((m) => m.type === 'welcome'));
+    const next = await elsewhere.bowl('demo');
+    await until(() => c.seqs.includes(next.seq));
+    expect(c.seqs).toEqual([next.seq]);
+    c.close();
+  }
+  await until(() => warm.seqs.length === 25);
+  expect(warm.seqs).toEqual(range(warm.seqs[0], warm.seqs[0] + 24));
+  warm.close();
+});
+
 it('the unique index refuses a duplicate seq', async () => {
   const d = await Ball.findOne().lean();
   delete d._id;
