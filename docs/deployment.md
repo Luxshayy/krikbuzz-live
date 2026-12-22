@@ -1,26 +1,81 @@
-# Deployment: Render and MongoDB Atlas
+# Deployment: MongoDB Atlas, Render and Gemini
 
-These steps have not been run yet. `render.yaml` is untested until the first deploy.
+None of this has been run yet. `render.yaml` is untested until the first deploy. Platform facts were checked against the providers' docs on 23 December 2026.
 
-1. **Atlas:** create a cluster near your Render region, a database user, and allow network access from Render. Copy the connection string and add a database name: `...mongodb.net/krikbuzz`. Transactions need a replica set; every Atlas tier is one.
-2. **GitHub:** push this repository.
-3. **Render:** choose New, then Blueprint, and pick the repository. `render.yaml` sets everything up and asks for `MONGODB_URI`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `GEMINI_API_KEY`.
-4. **Check it:** `npm run load -- https://<your-app>.onrender.com`
+## Before you start
 
-Use a paid instance. A free one sleeps when idle, which stops the match.
+- [ ] `npm ci && npm run build && npm test` passes
+- [ ] `git status` is clean and `.env` is not tracked
 
-## Storage
+## 1. MongoDB Atlas
 
-A stored ball averages about 1.1 KB and the demo bowls about 34,600 a day, so expect roughly 39 MB a day before compression and indexes. By that estimate a 512 MB free cluster lasts around two weeks. Nothing is deleted automatically.
+- [ ] Create a cluster in or near Singapore, where `render.yaml` puts the app. Every ball waits for several round trips.
+- [ ] Create a database user with `readWrite` on the `krikbuzz` database only, and a generated password.
+- [ ] Network access: add the outbound IP ranges Render lists for the service (Connect, then Outbound). They are only shown once the service exists, so the first start fails until you add them. Those ranges are shared by other Render customers in the region, so the password still matters.
+- [ ] Copy the connection string, put in the password (URL-encoded) and add the database name: `...mongodb.net/krikbuzz?...`
 
-`since=0` returns all of it, so its cost grows with the match: about 40 MB per client after one day. A client replaying that much gets live balls only once it has caught up. **Start with an empty database shortly before an evaluation.**
+Free cluster limits, and what the app uses:
 
-## AI
+| Limit | One instance uses |
+|---|---|
+| 512 MB, counting uncompressed data and indexes | About 71 MB a day, so about **7 days** |
+| 10 GB out and 10 GB in per 7 days | About 5.6 GB out and 4.5 GB in, plus replays of old history |
+| 100 operations a second | 10 to 12 |
 
-The default model is `gemini-3.5-flash-lite`. On 22 December 2026 Google listed it as stable with no shutdown date. We call `generateContent`, which Google still fully supports but calls legacy in favour of its Interactions API. Set `GEMINI_MODEL` to change model.
+A second instance uses more of all but storage. For more than a few days, use a paid tier. Atlas free clusters run MongoDB 8.0; we tested on 7.0, so step 5 matters.
 
-With fans watching, commentary makes one call for every 5 balls (about 290 an hour). With nobody watching it is one per 24 balls (about 60 an hour). When the quota runs out the app switches to automatic lines and tries again later. Check your limits in Google AI Studio; a free tier may not cover a full day.
+## 2. Gemini
 
-## More than one instance
+- [ ] Create an API key in Google AI Studio. Put it in your local `.env` as `GEMINI_API_KEY`, never in a commit or a chat.
+- [ ] `npm run ai:eval` and read what it prints. It exits 2 if no key was found, and 1 if any check failed.
+- [ ] Look up your requests-per-day limit in AI Studio. Commentary makes about 320 calls an hour with fans watching and 67 with nobody. Chat adds one call a message, Ask up to two a question. Over the limit, the app falls back to non-AI text and retries later.
 
-Set `REDIS_URL` on every instance. Any number can run `ROLE=all`; the lease picks one simulator. To separate them, run `ROLE=web` and one `ROLE=worker`.
+The default model is `gemini-3.5-flash-lite`, listed as stable with no shutdown date. We call `generateContent`, which is fully supported but which Google calls legacy. `GEMINI_MODEL` changes the model.
+
+## 3. GitHub
+
+- [ ] Push the repository and check that the `test` workflow passes. It has never run.
+
+## 4. Render
+
+- [ ] New, Blueprint, pick the repository. `render.yaml` asks for:
+
+| Variable | Value |
+|---|---|
+| `MONGODB_URI` | From step 1 |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The admin login, at least 8 characters. Not your own password from anywhere else |
+| `GEMINI_API_KEY` | From step 2 |
+
+`JWT_SECRET` is generated. Keep it: changing it signs everyone out.
+
+- [ ] Keep the paid `starter` plan. A free instance sleeps, which stops the match.
+- [ ] Add the outbound IP ranges to Atlas (step 1) and redeploy.
+
+## 5. Check the live app
+
+```bash
+npm run check:contract -- https://<your-app>.onrender.com
+npm run load -- https://<your-app>.onrender.com
+```
+
+- [ ] Both pass. The first needs `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the shell to include `simulate`, and leaves two test accounts behind.
+- [ ] The admin page shows AI as available, and commentary lines arrive marked as AI.
+- [ ] Restart the service from the dashboard while watching the match. The score should carry on with no missing ball.
+- [ ] Open it on a phone.
+
+## 6. Just before judging
+
+- [ ] Start with an empty history: change the database name in `MONGODB_URI` (for example `/krikbuzz_final`) and redeploy. `since=0` returns every ball, about 45 MB per client after one day.
+- [ ] Run `check:contract` once more.
+
+## If something goes wrong
+
+- **Won't start:** the log lists every configuration problem by name, never by value.
+- **`MongoServerSelectionError`:** the Atlas IP list or the password.
+- **Bad deploy:** roll back from the Render dashboard. This version adds fields and removes none, so the previous commit can read its data.
+
+## One instance or two
+
+One is the default. If its process dies, no ball is bowled until Render restarts it. Start-up itself takes 1 to 2 seconds, but Render's own restart time is not in our control and has not been measured.
+
+Two instances cover that: the other one bowls the next ball on time. They also need `REDIS_URL`, because without it chat messages and the chat rate limit don't cross between instances. We have not tested against a real Redis. To separate the roles, run `ROLE=web` and `ROLE=worker`.

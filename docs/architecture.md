@@ -3,7 +3,7 @@
 ```mermaid
 flowchart LR
   subgraph service[One Node service, or split with ROLE]
-    Sim[Simulator, one lease holder] --> Bowl[bowl: engine + transaction]
+    Sim[Simulator, one in charge] --> Bowl[bowl: engine + ordered writes]
     Admin[POST simulate] --> Bowl
     Bowl -->|after commit| Bus
     Bus --> Hub[WebSocket hub]
@@ -19,16 +19,20 @@ flowchart LR
 
 ## The ball pipeline
 
-Everything that bowls calls `MatchService.bowl`. One MongoDB transaction:
+Everything that bowls calls `MatchService.bowl`, which writes in this order:
 
-1. moves the match from seq N to N+1, only if it is still at N;
-2. inserts the ball, with a unique index on `(matchId, seq)`;
-3. records the over result if the over or innings ended;
-4. freezes the innings card if the innings ended.
+1. **Insert the ball.** The unique index on `(matchId, seq)` lets one writer win. This decides the ball.
+2. Record the over result and freeze the innings card, if either ended.
+3. **Move the match** from seq N to N+1, only if it is still at N. This makes the ball visible.
+4. Publish it.
 
-It is published only after that commits. The scorecard lives inside the match document, so score and scorecard can never disagree.
+If a process dies after step 1, the next writer finds the ball, replays its stored delivery through the same pure engine, and finishes steps 2 to 4. Until then nobody sees it, so its over still takes predictions fairly.
 
-**The ball log is the outbox.** A separate outbox table would repeat it. If the process dies between commit and publish, each hub polls the log every 500 ms and sends what was missed.
+We first used one MongoDB transaction. Killing the process inside it left the match locked for 81 seconds, because MongoDB keeps an abandoned transaction open for at least a minute. Ordered writes hold no locks.
+
+The scorecard lives inside the match document, so score and scorecard can never disagree.
+
+**The ball log is the outbox.** A separate outbox table would repeat it. If the process dies between steps 3 and 4, each hub polls the log every 250 ms and sends what was missed.
 
 ## Data model
 
@@ -48,7 +52,7 @@ erDiagram
 
 - **One per over:** a unique index decides, not a check in code.
 - **Locking:** the state is read, the prediction is inserted, then the state is read again. If the over started in between, the prediction is withdrawn.
-- **Scoring:** the over result is written with its ball, so there is always a record to work from. Marking a prediction scored and adding its points happen in one transaction, so a retry can't pay twice.
+- **Scoring:** the over result is written before its last ball becomes visible, so there is always a record to work from. Marking a prediction scored and adding its points happen in one transaction, so a retry can't pay twice.
 
 ## Walkthrough answers
 
@@ -59,7 +63,10 @@ The client keeps one number, the last `seq`. It reconnects with `since=<seq>`. T
 It did in our first version: 50 fans fetching a day of history delayed live balls by over 5 s. Now old pages are encoded once and shared, and only one replaying fan sends a chunk of 50 balls per event-loop turn. Results are in [verification.md](verification.md).
 
 **How are duplicate sequence numbers prevented?**
-A lease lets one simulator run. Even if two did, only one update can match "still at seq N", and the unique index is a last guard. The tests race four writers.
+The unique index on `(matchId, seq)` lets one insert win, whoever tries. The loser finishes the winner's ball if needed, then bowls the next one. We raced two real servers for 720 balls and none was bowled twice.
+
+**Can a fan get the same ball twice?**
+Not on one connection. A fan who moves to an instance that hasn't heard of the latest balls yet could once be rewound and sent them again. Now that instance checks the database before choosing where to start.
 
 **How is the AI stopped from inventing stats?**
 It never supplies one.
@@ -75,19 +82,19 @@ The server decides what is open, from committed state. The client sends only a b
 No ball can commit, so none is shown. Connected fans keep their screen, the simulator retries every beat, and play resumes at the next seq.
 
 **What if the simulator restarts?**
-State is in the match document, so it carries on from the next ball. A clean stop releases the lease at once; after a crash it expires within 9 seconds, which is the longest gap.
+State is in the match document, so it carries on from the next ball. With two instances there is no lease to wait for: each standby watches the time since the last ball, by MongoDB's clock, and bowls if it is 0.25 s overdue. The beat is 2.25 s, which leaves room for that inside the 3 seconds allowed. With one instance the gap is however long the process takes to come back. The server is bundled into one file, so start-up takes 1 to 2 s instead of 5 to 10.
 
 **Why raw WebSockets?**
 The contract asks for them, and replay by `seq` is all we need.
 
 **What breaks first at 100,000 fans?**
 We have tested 50 on one machine, so this is reasoning, not measurement.
-1. *One process's sockets and CPU.* A ball is about 1 KB and arrives every 2.5 s, so 100,000 fans is roughly 40 MB/s and 40,000 sends a second from one event loop. The fix is more hub instances behind Redis, perhaps 10 to 20.
+1. *One process's sockets and CPU.* A ball is about 1 KB and arrives every 2.25 s, so 100,000 fans is roughly 45 MB/s and 45,000 sends a second from one event loop. The fix is more hub instances behind Redis, perhaps 10 to 20.
 2. *Reconnect storms.* After a restart everyone returns at once. Random client delay and the in-memory replay soften it.
 3. *Chat.* Every message goes to everyone, so it grows with fans squared. It needs rooms or sampling well before the score feed is in trouble.
 4. *Predictions.* 100,000 writes in a 15-second window need a bigger database tier.
 
-The ball pipeline doesn't change: it is still one write every 2.5 s.
+The ball pipeline doesn't change: it is still a few writes every 2.25 s.
 
 ## Security
 
