@@ -81,4 +81,4 @@ async function main(count, total) {
 
 const [first, ...rest] = process.argv.slice(2);
 if (first === 'fans') fans(rest[0], Number(rest[1]), Number(rest[2]));
-else main(Number(first ?? 50), Number(rest[0] ?? 34_560));
+else main(Number(first ?? 50), Number(rest[0] ?? 38_400));
