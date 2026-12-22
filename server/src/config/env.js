@@ -16,7 +16,7 @@ const schema = z.object({
   CORS_ORIGINS: opt(z.string().default('')),
   PUBLIC_URL: opt(z.url().optional()),
   RENDER_EXTERNAL_URL: opt(z.url().optional()), // set by Render
-  BALL_INTERVAL_MS: opt(z.coerce.number().int().min(50).max(3000).default(2500)),
+  BALL_INTERVAL_MS: opt(z.coerce.number().int().min(50).max(3000).default(2250)),
   AI_PROVIDER: opt(z.enum(['gemini', 'openai', 'none']).optional()),
   GEMINI_API_KEY: opt(z.string().optional()),
   GEMINI_MODEL: opt(z.string().default('gemini-3.5-flash-lite')),

@@ -7,10 +7,13 @@
   "scripts": {
     "dev": "npm run dev -w server",
     "dev:client": "npm run dev -w client",
-    "build": "npm run build -w client",
+    "build": "npm run build -w client && npm run build -w server",
     "start": "npm start -w server",
     "test": "npm test -w server",
     "load": "npm run load -w server",
-    "load:replay": "npm run load:replay -w server"
+    "check:contract": "node server/tests/load/contract.js",
+    "ai:eval": "npm run ai:eval -w server",
+    "load:replay": "npm run load:replay -w server",
+    "load:failover": "npm run load:failover -w server"
   }
 }
