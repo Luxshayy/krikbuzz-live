@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Ball, Commentary } from '../../database/models.js';
+import { Ball, Commentary, Match } from '../../database/models.js';
 import { isGrounded, rosterWords } from './grounding.js';
 
 const SYSTEM = `You write live cricket commentary. For each ball in the input write ONE lively line of at most 22 words.
@@ -91,8 +91,11 @@ export class CommentaryService {
   /** Write lines for the next uncommented balls. Runs beside the feed, never inside it. */
   async run(matchId, teams, { batch = 6 } = {}) {
     const last = await Commentary.findOne({ matchId }).sort({ seq: -1 }).select('seq').lean();
-    const balls = await Ball.find({ matchId, seq: { $gt: last?.seq ?? 0 } }).sort({ seq: 1 }).limit(120).lean();
-    if (balls.length < batch) return 0;
+    // Compare numbers first: this runs every second, and fetching balls just to
+    // count them would use up a free Atlas cluster's transfer allowance.
+    const { seq: latest } = await Match.findById(matchId).select('seq').lean();
+    if (latest - (last?.seq ?? 0) < batch) return 0;
+    const balls = await Ball.find({ matchId, seq: { $gt: last?.seq ?? 0, $lte: latest } }).sort({ seq: 1 }).limit(120).lean();
     // After downtime, clear the backlog without spending AI quota on old balls.
     const useAi = balls.length <= 30;
     const chunk = balls.slice(0, useAi ? 24 : 120);
