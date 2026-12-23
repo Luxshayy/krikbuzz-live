@@ -46,4 +46,4 @@ npm run ai:eval                                 # real AI requests; needs GEMINI
 - [Deployment checklist](docs/deployment.md)
 - [What is verified, and what is not](docs/verification.md)
 
-**Status:** complete and tested on one machine. Not yet deployed, and not yet run with a live AI model.
+**Status:** complete and tested on one machine. AI features checked against live Gemini. Not yet deployed.

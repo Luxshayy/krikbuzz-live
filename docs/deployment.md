@@ -28,7 +28,7 @@ A second instance uses more of all but storage. For more than a few days, use a 
 
 - [ ] Create an API key in Google AI Studio. Put it in your local `.env` as `GEMINI_API_KEY`, never in a commit or a chat.
 - [ ] `npm run ai:eval` and read what it prints. It exits 2 if no key was found, and 1 if any check failed.
-- [ ] Look up your requests-per-day limit in AI Studio. Commentary makes about 320 calls an hour with fans watching and 67 with nobody. Chat adds one call a message, Ask up to two a question. Over the limit, the app falls back to non-AI text and retries later.
+- [ ] Look up your requests-per-day limit in AI Studio. Commentary makes about 320 calls an hour with fans watching and 67 with nobody. Chat adds one call a message, Ask up to two a question. If a limit is hit, the server log names it. Over the limit, the app falls back to non-AI text and retries later.
 
 The default model is `gemini-3.5-flash-lite`, listed as stable with no shutdown date. We call `generateContent`, which is fully supported but which Google calls legacy. `GEMINI_MODEL` changes the model.
 

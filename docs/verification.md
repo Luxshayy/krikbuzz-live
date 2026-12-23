@@ -1,7 +1,7 @@
 # What is verified, and what is not
 
 Last checked 23 December 2026, on one Windows laptop with a local MongoDB 7.
-A clean copy of the committed files installs, builds and passes all 154 tests.
+A clean copy of the committed files installs, builds and passes all 159 tests.
 
 ## Tested against the real app and a real MongoDB
 
@@ -29,6 +29,17 @@ A clean copy of the committed files installs, builds and passes all 154 tests.
 
 Clients and server shared the laptop, so there was no real network in between.
 
+## Tested against real Gemini (`gemini-3.5-flash-lite`)
+
+| Check | Result |
+|---|---|
+| `npm run ai:eval`, final version | 20 of 20 checks: 24 of 24 commentary lines kept, 13 on Ask, 5 on moderation, 1 on the innings summary |
+| Requests in that run | 27 of 30 succeeded. The rest were 503s and a timeout, all absorbed by a retry or a fallback. Median 2.3 s, slowest 9.5 s |
+| Running app, 170 s of play | 89 of 89 commentary lines and one innings summary came from the AI. Longest gap between balls 2.33 s |
+| Contract check with the AI on | 32 of 32 |
+
+The first run passed 12 of 14. It led to a better routing prompt, two new bowler queries, and a check on how a wicket fell. This is a small sample of one model on one day, not a guarantee.
+
 ## Checked by hand in a browser
 
 Sign-up, predictions and points, chat history, Ask, scorecard, insights, leaderboard and admin. The saved scorecard opened with the server stopped, and the page caught up without a gap when it returned.
@@ -42,7 +53,6 @@ Sign-up, predictions and points, chat history, Ask, scorecard, insights, leaderb
 
 ## Written but never exercised
 
-- **A live AI model.** Google accepts the request format, but no real answer has been received. No key has been supplied yet. With one in `.env`, run `npm run ai:eval`. The script itself has been tried only against a stand-in.
 - **A real Redis**, including the shared rate limiter and `ROLE=web` / `ROLE=worker`.
 - **Wicket notifications** reaching a device. Only the signed request was built.
 - **Voice questions** with a real microphone.
@@ -51,6 +61,8 @@ Sign-up, predictions and points, chat history, Ask, scorecard, insights, leaderb
 
 ## Known limits
 
+- Commentary can add harmless colour we never recorded, such as a dot ball being "defended". Numbers, names, events and dismissals are checked.
+- A free Gemini key has a per-minute limit, which we hit once in testing. The AI then pauses for 30 s or more and the fallbacks take over. How long the daily limit lasts is not known.
 - Without a working AI, chat relies on a word filter, which misses subtle abuse.
 - `since=0` grows with the match. See [deployment.md](deployment.md#storage).
 - With one instance, a crash stops the match until the host restarts it. That time is unmeasured on Render.

@@ -71,8 +71,8 @@ Not on one connection. A fan who moves to an instance that hasn't heard of the l
 **How is the AI stopped from inventing stats?**
 It never supplies one.
 - *Ask the match:* the model may choose which stored query fits. Code runs the query and writes the sentence. The model may reword it, but a changed or missing number, or a new name, throws the rewording away. Anything that fits no query is refused.
-- *Commentary:* the model sees only that ball's facts. A line is replaced if it has a number or name that isn't there, claims an event that didn't happen, or describes something we never recorded, such as where the ball went.
-- *Tested so far* with scripted wrong answers, not yet with a live model.
+- *Commentary:* the model sees only that ball's facts. A line is replaced if it has a number or name that isn't there, claims an event or a kind of dismissal that didn't happen, or describes something we never recorded, such as where the ball went.
+- *Tested* with scripted wrong answers and with live Gemini. Results are in [verification.md](verification.md).
 - *Limit:* the checks cover numbers, names, events and a list of cricket details. A vague, harmless flourish can still get through.
 
 **Can predictions be manipulated?**
