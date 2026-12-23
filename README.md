@@ -1,6 +1,8 @@
 # Krikbuzz Live
 
-A live cricket match centre: ball-by-ball scores, over predictions, fan chat and answers from the match data. A built-in simulator keeps the `demo` match running forever, one ball every 2.25 seconds.
+A live cricket match centre: ball-by-ball scores, over predictions, fan chat and answers from the match data. Every ball is also played out as an animation, and the score changes when you see the result.
+
+A built-in simulator keeps two matches running forever: `feature`, on the home page, at a ball every 10 seconds so there is time to watch, and `demo`, a ball every 2.25 seconds.
 
 ## Run it
 
@@ -13,12 +15,12 @@ npm run build
 npm start               # http://localhost:4000
 ```
 
-For front-end work, run `npm run dev` and `npm run dev:client` side by side.
+For front-end work, run `npm run dev` and `npm run dev:client` side by side. To look at one animation frame by frame, open `http://localhost:5173/lab.html?type=bowled`.
 
 ## Test it
 
 ```bash
-npm test                                        # unit, contract, realtime, game and simulator tests
+npm test                                        # unit, contract, realtime, game, simulator and animation tests
 npm run load                                    # 50 fans, with a fifth dropped and reconnected
 npm run load -- https://your-app.onrender.com   # the same against a deployment
 npm run load:replay                             # 50 fans replay a day of history (2 to 3 minutes)
@@ -37,11 +39,13 @@ npm run ai:eval                                 # real AI requests; needs GEMINI
 | `server/src/simulator` | Match runner and takeover after a crash |
 | `server/src/modules/ai` | Provider, commentary, ask, moderation, summaries, grounding checks |
 | `client/src/hooks/useMatch.js` | Snapshot, live feed, reconnect, offline copy |
+| `client/src/stage` | The match animations: scenes, painting, playback, sound |
 
 ## Docs
 
 - [Specification and decisions](docs/spec.md)
 - [Architecture](docs/architecture.md): data model, ball pipeline, scaling, AI safety, walkthrough answers
+- [Match animations](docs/animation.md): how a stored ball becomes a scene
 - [API and WebSocket protocol](docs/api.md)
 - [Deployment checklist](docs/deployment.md)
 - [What is verified, and what is not](docs/verification.md)

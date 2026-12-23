@@ -1,7 +1,7 @@
 # What is verified, and what is not
 
-Last checked 23 December 2026, on one Windows laptop with a local MongoDB 7.
-A clean copy of the committed files installs, builds and passes all 159 tests.
+Last checked 24 December 2026, on one Windows laptop with a local MongoDB 7. All 247 tests pass there.
+Before the animations were added, the 159 tests of that version also passed on GitHub's Linux runner.
 
 ## Tested against the real app and a real MongoDB
 
@@ -14,6 +14,7 @@ A clean copy of the committed files installs, builds and passes all 159 tests.
 | Dying halfway through a ball, takeover by a standby, a stalled leader stepping down | `recovery.test.js` |
 | The whole contract from outside, 32 checks over HTTP and WebSocket | `npm run check:contract` against the production build |
 | The simulator looping, commentary and summaries staying off the ball's path | `live.test.js`, with a stand-in AI |
+| Every animation scene, and what the page may show while one plays | `stage.test.js`, 78 checks. Results in a real browser are in [animation.md](animation.md#status-24-december-2026) |
 | Chat rate limit, the word filter, 422 for abuse | `contract.test.js`, `ai.test.js` |
 
 ## Measured on one machine
@@ -28,6 +29,8 @@ A clean copy of the committed files installs, builds and passes all 159 tests.
 | Database use, one instance | 10 to 12 operations a second, 5.6 GB out a week, 71 MB stored a day |
 
 Clients and server shared the laptop, so there was no real network in between.
+
+The load, crash and AI results on this page are from 23 December, before the second match was added. The tests and the contract check were run again with it.
 
 ## Tested against real Gemini (`gemini-3.5-flash-lite`)
 
@@ -56,7 +59,8 @@ Sign-up, predictions and points, chat history, Ask, scorecard, insights, leaderb
 - **A real Redis**, including the shared rate limiter and `ROLE=web` / `ROLE=worker`.
 - **Wicket notifications** reaching a device. Only the signed request was built.
 - **Voice questions** with a real microphone.
-- **Render and Atlas**, `render.yaml` and the GitHub workflow. Atlas free clusters run MongoDB 8.0; we have only used 7.0.
+- **Render and Atlas**, and `render.yaml`. Atlas free clusters run MongoDB 8.0; we have only used 7.0.
+- **Animations on a real phone**, in Safari or in Firefox, and the sounds by ear.
 - **Screen readers.** Labels, roles and live regions are in place, but no one has tried them with a reader.
 
 ## Known limits

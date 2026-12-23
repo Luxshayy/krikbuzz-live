@@ -12,6 +12,7 @@ This is the working version of the animation brief. It keeps the intent (watch e
 | Show LBW "not out" | Only for a dot ball the simulator recorded as hitting the pad | An appeal needs something in the data behind it |
 | Hit wicket | Added to the scoring engine as a real dismissal | It could be animated but never happened |
 | Prefer SVG | One canvas for the scene, HTML for words and buttons | Everything is redrawn in one perspective, sorted by depth, on every frame. In SVG that is about 200 attribute changes a frame. Canvas also creates no DOM nodes to leak |
+| Order: outcome, commentary, score, feed | The call ("OUT, Bowled"), then a third of a second later the score and feed entry together. The written commentary fills in when it arrives | Commentary comes from the AI and can be late or missing, so nothing may wait for it |
 | Thirteen components | Pure timelines, a painter and a controller; one React component | Timelines that are functions of time can be tested, replayed, skipped and inspected at any moment |
 
 ## Rules
@@ -34,3 +35,34 @@ Colours come from the app: midnight sky, deep green outfield, straw pitch, chalk
 
 - `play: { contact, angle?, air? }`. `contact` is `hit`, `blocked`, `missed`, `left` or `pad`. `angle` is degrees from straight, positive to the off side, 180 for behind the wicket.
 - `freeHit: true` when this ball was a free hit.
+
+## Controls
+
+- **Skip** ends the animation and shows the score. Between balls the same button **replays** the last ball, which never touches the score.
+- **Sound** is off until turned on. Every sound is made in the browser from noise and tones, so there are no files to load.
+- **Motion** starts from the device's reduced-motion setting. Off means one still picture of each result, with the call.
+
+Sound and motion choices are remembered on the device.
+
+## Status (24 December 2026)
+
+Built and checked in a real browser (Microsoft Edge, headless) against the running app:
+
+| Check | Result |
+|---|---|
+| Order of events for forced wickets, a six and ordinary balls, desktop and phone at once | Call always before score, score never early, one ball at a time, in order |
+| `demo` at 2.25 s | Every ball plays and finishes before the next |
+| Skip, replay, sound button, motion off, choices kept after reload | Work as described |
+| Reduced motion set on the device | No animation, calls still shown |
+| 320, 375, 768 and 1024 px wide, three pages | No sideways scrolling, buttons at least 44 px |
+| Connection dropped for 7 to 9 s | Missed balls are counted, not animated |
+| Hidden tab | Browsers may pause it. On return it had the latest ball within 0.3 s, all 6 times |
+| Frame times, desktop, 18 s of `demo` | Median 7 ms, 99% under 21 ms, worst 29 ms |
+| The same, phone size with the processor slowed 4 times | Median 7 ms, 95% under 28 ms, 4.4% over 33 ms |
+| Memory over those 18 s | No growth beyond 0.2 MB |
+
+`server/tests/unit/stage.test.js` checks every scene: the result matches the ball for two full random matches, the ball never jumps or sinks into the ground, a four crosses the rope on the ground and a six in the air, and every scene fits between balls at both speeds.
+
+Not checked: a real phone, Safari or Firefox, and how the sounds sound. The sound button and its errors were tested, but nobody has listened yet.
+
+When a device is slow, the picture gets less sharp first, then drops to about half the frame rate. We have not seen that second step happen.

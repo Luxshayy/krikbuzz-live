@@ -19,9 +19,11 @@ Errors look like `{"error":{"code":"over_locked","message":"..."}}`. Send the to
 | `GET /api/matches/:id/chat` | public | The last 50 approved messages |
 | `POST /api/matches/:id/chat` | user | 201; 422 blocked; 429 with `Retry-After` |
 | `POST /api/matches/:id/ask` | user | `{answer,answered,query,asOfSeq}` |
-| `POST /api/matches/:id/simulate` | admin | `{balls:1-30, outcome?}`, bowled through the normal pipeline |
+| `POST /api/matches/:id/simulate` | admin | `{balls:1-30, outcome?}`, bowled through the normal pipeline. `outcome` can also be a dismissal, such as `lbw` or `run out` |
 | `POST`, `DELETE /api/matches/:id/push` | user | Wicket alert subscription |
 | `GET /api/admin/status` | admin | Simulator, AI, viewers, memory |
+
+The matches are `demo` (a ball every 2.25 s) and `feature` (every 10 s, 18 s between overs).
 
 `over` is 1-based: over 6 holds balls 5.1 to 5.6. The next over to predict is always in `match.nextPrediction` and on every ball.
 
@@ -42,5 +44,10 @@ No token and no acknowledgements. `since=0` replays every ball ever bowled. Leav
  "batter":{"id":"mum-1","name":"Arjun Salvi"},"bowler":{"id":"del-7","name":"Imran Siddiqui"},
  "score":{"runs":47,"wickets":1,"overs":"5.3","legalBalls":33,"runRate":8.55},"overRuns":9,"overComplete":false}
 ```
+
+Two optional fields say how the ball was played. Older balls don't have them.
+
+- `play: {contact, angle?, air?}`: `contact` is `hit`, `blocked`, `missed`, `left` or `pad`; `angle` is degrees from straight, positive to the off side.
+- `freeHit: true` on a free hit.
 
 Close codes: `4404` no such match, `1001` server restarting (reconnect with your last `seq`).
