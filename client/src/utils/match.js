@@ -29,7 +29,7 @@ export function applyBall(match, b) {
 export function mark(b) {
   if (b.wicket) return { text: 'W', kind: 'wicket', label: `Wicket, ${b.wicket.player}` };
   if (b.kind === 'wide') return { text: b.runs > 1 ? `${b.runs}wd` : 'wd', kind: 'extra', label: `${b.runs} wide` };
-  if (b.kind === 'noball') return { text: b.batRuns ? `${b.batRuns}nb` : 'nb', kind: b.boundary ? 'boundary' : 'extra', label: `No-ball, ${b.runs} runs` };
+  if (b.kind === 'noball') return { text: b.batRuns ? `${b.batRuns}nb` : 'nb', kind: b.boundary ? 'boundary' : 'extra', label: `No-ball, ${plural(b.runs, 'run')}` };
   if (b.extras.byes) return { text: `${b.extras.byes}b`, kind: 'extra', label: `${b.extras.byes} byes` };
   if (b.extras.legByes) return { text: `${b.extras.legByes}lb`, kind: 'extra', label: `${b.extras.legByes} leg byes` };
   if (b.boundary === 6) return { text: '6', kind: 'six', label: 'Six' };
