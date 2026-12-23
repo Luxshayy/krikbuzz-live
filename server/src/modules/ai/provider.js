@@ -14,8 +14,10 @@ async function post(url, headers, body, timeoutMs) {
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
-    await res.body?.cancel();
-    const err = new Error(`AI provider returned ${res.status}`);
+    // Google names the limit that was hit (per minute, per day); worth a log line.
+    const details = (await res.json().catch(() => null))?.error?.details ?? [];
+    const quota = (Array.isArray(details) ? details : []).flatMap((d) => d.violations ?? []).map((v) => `${v.quotaId} ${v.quotaValue ?? ''}`.trim()).join(', ');
+    const err = new Error(`AI provider returned ${res.status}${quota ? ` (${quota})` : ''}`);
     err.status = res.status;
     throw err;
   }

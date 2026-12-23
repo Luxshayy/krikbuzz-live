@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadEnv } from '../../src/config/env.js';
 import { MemoryRateLimiter } from '../../src/common/rateLimit.js';
 import { AiProvider } from '../../src/modules/ai/provider.js';
-import { AskService, matchRule, REFUSAL } from '../../src/modules/ai/ask.js';
+import { AskService, MEANINGS, QUERIES, REFUSAL, matchRule } from '../../src/modules/ai/ask.js';
 import { acceptLine, autoLine } from '../../src/modules/ai/commentary.js';
 import { isGrounded } from '../../src/modules/ai/grounding.js';
 import { filterCheck, Moderator } from '../../src/modules/ai/moderation.js';
@@ -98,6 +98,7 @@ describe('commentary guard', () => {
     ['invented number', 'Four! Arjun Salvi races to 57.', four], ['invented detail', 'Four! Arjun Salvi drives through the covers.', four],
     ['wrong event', 'Six! Arjun Salvi launches it.', dot], ['phantom wicket', 'Arjun Salvi departs!', dot],
     ['other player', 'Four! Dev Mhatre finds the rope.', four], ['wicket with no name', 'Gone! A huge moment here.', out],
+    ['wrong catcher', 'Arjun Salvi is caught and bowled!', out], ['wrong dismissal', 'Arjun Salvi is out lbw!', out], ['wrong dismissal', 'Arjun Salvi is clean bowled!', out],
   ])('rejects %s', (_n, text, b) => expect(acceptLine(text, 1, b, roster)).toBe(false));
   it('automatic lines use only ball data too', () => {
     for (const b of [four, out, dot]) for (let s = 0; s < 6; s += 1) expect(isGrounded(autoLine(s, b), JSON.stringify(b), { roster })).toBe(true);
@@ -160,4 +161,12 @@ it('push only accepts real browser push hosts', () => {
   for (const endpoint of ['http://fcm.googleapis.com/x', 'https://localhost/x', 'https://evil.com/fcm.googleapis.com', 'https://169.254.169.254/']) {
     expect(subscriptionBody.safeParse({ endpoint, keys }).success).toBe(false);
   }
+});
+
+describe('bowler queries', () => {
+  it('names the most expensive and the most economical, from the stored figures', () => {
+    expect(QUERIES.expensive_bowler(state, {})).toMatch(/has conceded the most runs, with figures of 1\/11 in 0\.5 overs/);
+    expect(QUERIES.economical_bowler(state, {})).toBe('No bowler has completed an over yet.');
+  });
+  it('every query is explained to the model', () => expect(Object.keys(MEANINGS).sort()).toEqual(Object.keys(QUERIES).sort()));
 });

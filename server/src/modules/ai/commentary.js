@@ -69,6 +69,12 @@ const CLAIMS = [
   [/\b(boundary|four)\b/i, (b) => Boolean(b.boundary) || /\b4\b/.test(JSON.stringify(facts(0, b))) || b.wicket],
   [/\b(wicket falls|gone|departs|dismissed|is out|bowled him|caught|lbw|stumped)\b/i, (b) => Boolean(b.wicket)],
   [/\b(dot ball|no run)\b/i, (b) => b.runs === 0],
+  [/\b(caught and bowled|c ?(&|and) ?b)\b/i, (b) => /^c & b/.test(b.wicket?.text ?? '')],
+  [/\b(caught|catch)\b/i, (b) => b.wicket?.type === 'caught'],
+  [/\b(lbw|leg before)\b/i, (b) => b.wicket?.type === 'lbw'],
+  [/\bstump(ed|ing)\b/i, (b) => b.wicket?.type === 'stumped'],
+  [/\brun[- ]out\b/i, (b) => b.wicket?.type === 'run out'],
+  [/\b(clean bowled|bowled (him|out)|(is|was|been) bowled|castled|timber)\b/i, (b) => b.wicket?.type === 'bowled'],
   [/\bwide\b/i, (b) => b.kind === 'wide'],
 ];
 
