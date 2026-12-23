@@ -61,8 +61,8 @@ main { max-width: 76rem; margin: auto; padding: 0 var(--s4) var(--s6); }
 .batting { font-size: 1.125rem; font-weight: 650; }
 .total { font: 800 clamp(4.75rem, 25vw, 8.5rem)/.82 var(--score); font-variant-numeric: tabular-nums; letter-spacing: -.015em; margin: var(--s1) 0 var(--s2) -.02em; }
 .slash { color: var(--dim); font-weight: 400; margin: 0 .04em; }
-.digits { display: inline-block; animation: tick .22s ease-out; }
-@keyframes tick { from { transform: translateY(-.09em); } }
+.digits { display: inline-block; animation: tick .38s cubic-bezier(.2, .9, .3, 1); }
+@keyframes tick { from { transform: translateY(.16em); opacity: .2; } }
 .board dl { display: grid; gap: var(--s2); text-align: right; padding-bottom: var(--s2); }
 .board dt { color: var(--dim); font-size: .875rem; line-height: 1.2; }
 .board dd { font: 700 1.75rem/1 var(--score); font-variant-numeric: tabular-nums; }
@@ -79,6 +79,30 @@ main { max-width: 76rem; margin: auto; padding: 0 var(--s4) var(--s6); }
 .ball.wicket { background: var(--red); color: var(--night); }
 .ball.fresh { animation: land .32s cubic-bezier(.2, 1.5, .5, 1); }
 @keyframes land { from { transform: scale(.4); } }
+
+/* The stage: a canvas for the scene, with words and controls on top */
+.stage { position: relative; aspect-ratio: 16 / 10; margin-top: var(--s2); border-radius: var(--r-control); overflow: hidden; background: #12263a; container-type: inline-size; isolation: isolate; }
+.stage canvas { display: block; width: 100%; height: 100%; }
+.stage p, .notes { position: absolute; pointer-events: none; }
+.call { top: 7%; left: 4%; display: grid; text-shadow: 0 1px 12px rgb(6 12 20 / .7); }
+.call b { font: 800 clamp(3.25rem, 19cqw, 6.5rem)/.8 var(--score); letter-spacing: -.01em; animation: call .42s cubic-bezier(.16, 1.1, .3, 1); }
+.call span { margin-top: .5em; font-weight: 650; line-height: 1.2; animation: call-more .4s .12s ease-out backwards; }
+.call.wicket b { color: var(--red); }
+.call.six b { color: var(--amber); }
+.call.dot b { color: var(--dim); }
+.call:is(.dot, .run, .extra) b { font-size: clamp(2.5rem, 13cqw, 4.25rem); }
+@keyframes call { from { transform: translateY(.22em) scale(.94); opacity: 0; } }
+@keyframes call-more { from { transform: translateY(.4em); opacity: 0; } }
+.over-card { top: 8%; left: 4%; display: grid; line-height: 1.2; animation: call-more .4s ease-out; text-shadow: 0 1px 12px rgb(6 12 20 / .8); }
+.over-card b { font: 750 1.75rem/1.1 var(--score); }
+.who-to { bottom: 3%; left: 4%; font-size: .9375rem; text-shadow: 0 1px 6px rgb(6 12 20 / .9); }
+.notes { bottom: 14%; left: 4%; display: flex; gap: var(--s2); }
+.notes span { padding: .1rem .5rem; background: var(--chalk); color: var(--night); border-radius: .25rem; font-size: .875rem; font-weight: 700; animation: call-more .3s ease-out; }
+.stage-tools { position: absolute; top: .25rem; right: .25rem; display: flex; }
+.stage-tools button { display: grid; place-items: center; width: 2.75rem; padding: 0; background: none; color: var(--chalk); opacity: .8; }
+.stage-tools button:hover:enabled { opacity: 1; }
+.stage-tools button:disabled { opacity: .35; }
+.stage-tools svg { width: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px rgb(6 12 20 / .8)); }
 
 /* Match layout */
 .home, .match, .admin { grid-template-columns: minmax(0, 1fr); }
@@ -193,6 +217,7 @@ summary { min-height: 2.75rem; display: flex; align-items: center; cursor: point
 .home { display: grid; gap: var(--s4); max-width: 52rem; }
 .home h1 { margin-top: var(--s4); font: 800 clamp(2.5rem, 11vw, 4.5rem)/.95 var(--score); max-width: 12em; }
 .lede { max-width: 34rem; color: var(--dim); font-size: 1.125rem; margin-bottom: var(--s2); }
+.go { display: grid; gap: var(--s2); }
 .doors { display: grid; margin-top: var(--s4); }
 .doors a { display: grid; padding: var(--s3) 0; border-top: 1px solid var(--line); text-decoration: none; }
 .doors b { font-size: 1.125rem; }
@@ -208,9 +233,18 @@ summary { min-height: 2.75rem; display: flex; align-items: center; cursor: point
 
 @media (min-width: 40rem) {
   .doors { grid-template-columns: repeat(3, 1fr); gap: var(--s5); }
+  .go { display: flex; }
   .rail { grid-template-columns: auto 1fr auto; align-items: center; }
   .rail ol { grid-column: auto; order: 0; justify-content: center; }
-  .home .big { justify-self: start; padding: 0 var(--s6); }
+  .home .big { padding: 0 var(--s6); }
+  /* Room for the scene and the score side by side */
+  .staged { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); column-gap: var(--s5); }
+  .staged > :is(.board-top, .rail) { grid-column: 1 / -1; }
+  .staged > .stage { grid-row: 2 / span 2; }
+  .staged .board-main { flex-direction: column; align-items: start; justify-content: end; margin: 0; }
+  .staged .total { font-size: clamp(4.5rem, 12vw, 7rem); }
+  .staged dl { grid-auto-flow: column; gap: var(--s4); text-align: left; }
+  .staged .equation { align-self: end; }
 }
 @media (min-width: 1040px) {
   .match { grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--s6); align-items: start; }

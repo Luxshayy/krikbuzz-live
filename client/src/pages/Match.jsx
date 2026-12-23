@@ -10,6 +10,8 @@ import { Scorecard } from '../components/Scorecard.jsx';
 import { Boundary, Notice, Skeleton } from '../components/ui.jsx';
 import { WicketAlerts } from '../components/WicketAlerts.jsx';
 import { useMatch } from '../hooks/useMatch.js';
+import { Stage } from '../stage/Stage.jsx';
+import { usePresentation } from '../stage/usePresentation.js';
 import { mark } from '../utils/match.js';
 
 const TABS = [['live', 'Live'], ['scorecard', 'Scorecard'], ['predict', 'Predict'], ['ask', 'Ask'], ['insights', 'Insights'], ['chat', 'Chat']];
@@ -40,6 +42,7 @@ function Announcer({ ball }) {
 export function MatchPage() {
   const { id } = useParams();
   const m = useMatch(id);
+  const p = usePresentation(m);
   const [params, setParams] = useSearchParams();
   const wide = useWide();
   const tabs = wide ? TABS.filter(([k]) => k !== 'chat') : TABS;
@@ -50,16 +53,18 @@ export function MatchPage() {
   const go = (k) => setParams(k === 'live' ? {} : { tab: k }, { replace: true });
 
   useEffect(() => {
-    if (m.match) document.title = `${m.match.score.short} ${m.match.score.runs}/${m.match.score.wickets} (${m.match.score.overs}) | Krikbuzz Live`;
-  }, [m.match]);
+    if (p.match) document.title = `${p.match.score.short} ${p.match.score.runs}/${p.match.score.wickets} (${p.match.score.overs}) | Krikbuzz Live`;
+  }, [p.match]);
 
   if (!m.match) {
     if (m.error?.status === 404) return <main><Notice title="There is no match here" action={<Link className="button primary" to="/match/demo">Open the live match</Link>} /></main>;
     if (m.error) return <main><Notice title="The match didn't load" action={<button type="button" className="primary" onClick={m.retry}>Try again</button>}>{m.error.message}</Notice></main>;
     return <main><Skeleton lines={8} /></main>;
   }
-  const last = m.balls.at(-1);
-  const match = { ...m.match, bowlerId: last?.bowler.id };
+  // What fans read follows the stage. Predictions use the live match, so an over locks on time.
+  const { balls } = p;
+  const last = balls.at(-1);
+  const match = { ...p.match, bowlerId: last?.bowler.id };
   const live = m.status === 'live';
 
   function onKey(e) {
@@ -75,7 +80,7 @@ export function MatchPage() {
     <main className="match">
       <Announcer ball={last} />
       <div className="main-col">
-        <Scoreboard match={match} balls={m.balls} status={m.status} viewers={m.viewers} savedAt={m.savedAt} />
+        <Scoreboard match={match} balls={balls} status={m.status} viewers={m.viewers} savedAt={m.savedAt} stage={<Boundary><Stage match={match} balls={balls} p={p} /></Boundary>} />
         <div className="tabs" role="tablist" aria-label="Match sections" onKeyDown={onKey}>
           {tabs.map(([k, label]) => (
             <button type="button" key={k} ref={(el) => { refs.current[k] = el; }} role="tab" id={`tab-${k}`} aria-controls="panel" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} onClick={() => go(k)}>{label}</button>
@@ -85,19 +90,19 @@ export function MatchPage() {
           <Boundary key={tab}>
           {tab === 'live' && <>
             <AtCrease match={match} />
-            <PredictCard match={match} predictions={predictions} live={live} />
+            <PredictCard match={m.match} predictions={predictions} live={live} />
             <WicketAlerts matchId={id} />
             <Summary summary={m.summary} />
-            <Feed balls={m.balls} />
+            <Feed balls={balls} />
           </>}
           {tab === 'scorecard' && <Scorecard match={match} />}
           {tab === 'predict' && <>
-            <PredictCard match={match} predictions={predictions} live={live} />
+            <PredictCard match={m.match} predictions={predictions} live={live} />
             <PredictionHistory mine={predictions.mine} />
             <Leaderboard match={match} live={live} settled={m.settled} />
           </>}
           {tab === 'ask' && <Ask match={match} />}
-          {tab === 'insights' && <Insights match={match} balls={m.balls} />}
+          {tab === 'insights' && <Insights match={match} balls={balls} />}
           {tab === 'chat' && <Chat matchId={id} messages={m.chat} addChat={m.addChat} live={live} />}
           </Boundary>
         </div>

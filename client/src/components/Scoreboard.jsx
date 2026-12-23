@@ -34,20 +34,21 @@ export function OverRail({ balls }) {
   );
 }
 
-export function Scoreboard({ match, balls, status, viewers, savedAt, heading: Heading = 'h1' }) {
+export function Scoreboard({ match, balls, status, viewers, savedAt, stage, heading: Heading = 'h1' }) {
   const { score, firstInnings, teams, result } = match;
   const team = teams.find((t) => t.id === score.teamId);
   const other = teams.find((t) => t.id !== score.teamId);
   return (
-    <section className="board" style={{ '--team': team.color }} aria-label="Scoreboard">
+    <section className={`board${stage ? ' staged' : ''}`} style={{ '--team': team.color }} aria-label="Scoreboard">
       <div className="board-top">
         <Heading>{match.title}</Heading>
         <LiveStatus status={status} viewers={viewers} savedAt={savedAt} />
       </div>
+      {stage}
       <div className="board-main">
         <div>
           <p className="batting">{score.team}</p>
-          <p className="total"><span className="digits" key={score.runs}>{score.runs}</span><span className="slash">/</span>{score.wickets}</p>
+          <p className="total"><span className="digits" key={score.runs}>{score.runs}</span><span className="slash">/</span><span className="digits fell" key={`w${score.wickets}`}>{score.wickets}</span></p>
         </div>
         <dl>
           <div><dt>Overs</dt><dd>{score.overs}</dd></div>

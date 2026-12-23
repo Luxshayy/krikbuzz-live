@@ -6,19 +6,23 @@ const FEED = 300;
 const cacheKey = (id) => `krikbuzz.match.${id}`;
 const readCache = (id) => { try { return JSON.parse(localStorage.getItem(cacheKey(id))); } catch { return null; } };
 
-const init = { match: null, balls: [], status: 'connecting', viewers: null, error: null, savedAt: null, chat: [], leaderboard: null, settled: null, summary: null };
+// `trail` is the match after each of the last few balls, so the stage can hold the score until a result is clear.
+// `liveFrom` is the server's latest ball when we connected: anything after it was bowled while we watched.
+const init = { match: null, balls: [], trail: [], liveFrom: Infinity, status: 'connecting', viewers: null, error: null, savedAt: null, chat: [], leaderboard: null, settled: null, summary: null };
 
 function reduce(s, a) {
   switch (a.type) {
     case 'cache': return s.match ? s : { ...s, match: a.match, balls: a.balls, savedAt: a.savedAt };
     case 'load': {
       const balls = a.balls ?? s.balls;
-      return { ...s, balls, match: balls.reduce(applyBall, a.match), error: null, savedAt: null };
+      const match = balls.reduce(applyBall, a.match);
+      return { ...s, balls, match, trail: [...s.trail.filter((x) => x.seq < match.seq), match].slice(-4), error: null, savedAt: null };
     }
     case 'ball': {
       const last = s.balls.at(-1)?.seq ?? 0;
       if (a.ball.seq <= last) return s;
-      return { ...s, balls: [...s.balls, a.ball].slice(-FEED), match: applyBall(s.match, a.ball) };
+      const match = applyBall(s.match, a.ball);
+      return { ...s, balls: [...s.balls, a.ball].slice(-FEED), match, trail: [...s.trail.filter((x) => x.seq < match.seq), match].slice(-4) };
     }
     case 'commentary': return { ...s, balls: s.balls.map((b) => (b.seq === a.m.ballSeq ? { ...b, commentary: { text: a.m.text, source: a.m.source } } : b)) };
     case 'chat': return s.chat.some((m) => m.id === a.message.id) ? s : { ...s, chat: [...s.chat, a.message].slice(-200) };
@@ -87,7 +91,7 @@ export function useMatch(id) {
         if (m.type === 'welcome') {
           if (m.lastSeq < last.current) { loaded = false; socket.close(); return; } // the server's history was reset, so start over
           tries = 0;
-          dispatch({ type: 'status', status: 'live' });
+          dispatch({ patch: { status: 'live', liveFrom: m.lastSeq } });
         } else if (m.type === 'ball') {
           if (m.seq <= last.current) return;
           if (last.current && m.seq !== last.current + 1) { socket.close(); return; }
