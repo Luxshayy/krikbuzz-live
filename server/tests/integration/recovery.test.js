@@ -23,12 +23,12 @@ async function dieMidBall(options) {
   spy.mockRestore();
 }
 
-function simulator(intervalMs) {
+function simulator(intervalMs, options) {
   const idle = async () => {};
   const bus = new Bus({ log });
   const matches = new MatchService({ bus, log });
   const jobs = { predictions: { settle: idle }, commentary: { run: idle }, summaries: { run: idle }, push: { onBall: idle } };
-  return new MatchRunner({ ...jobs, matches, bus, log, intervalMs });
+  return new MatchRunner({ ...jobs, matches, bus, log, intervalMs, ...options });
 }
 
 it('the next writer finishes a ball whose owner died, unchanged and shown once', async () => {
@@ -109,6 +109,24 @@ it('one simulator leads, a standby takes over on the next beat, and a stalled le
   const gaps = balls.slice(1).map((b, i) => b.ts - balls[i].ts);
   expect(Math.max(...gaps)).toBeLessThan(400 + 250 + 250); // beat, grace, and slack for a busy machine
   expect((await Match.findById('demo').lean()).bowler).toBeUndefined();
+});
+
+it('waits longer between overs, and a standby does not mistake the break for a crash', async () => {
+  const sims = range(1, 2).map(() => simulator(120, { overBreakMs: 900 }));
+  const from = await seqNow();
+  await Promise.all(sims.map((s) => s.start()));
+  await until(async () => (await Ball.countDocuments({ seq: { $gt: from + 1 }, 'data.overComplete': true })) >= 2, 15_000);
+  await wait(1100);
+  const leaders = sims.filter((s) => s.leader);
+  await Promise.all(sims.map((s) => s.stop()));
+  const balls = await Ball.find({ seq: { $gt: from } }).sort({ seq: 1 }).lean();
+  const breaks = balls.slice(1).flatMap((b, i) => (balls[i].data.overComplete || balls[i].data.inningsComplete ? [b.ts - balls[i].ts] : []));
+  const usual = balls.slice(1).flatMap((b, i) => (balls[i].data.overComplete || balls[i].data.inningsComplete ? [] : [b.ts - balls[i].ts]));
+  expect(breaks.length).toBeGreaterThanOrEqual(2);
+  expect(Math.min(...breaks)).toBeGreaterThan(700);
+  expect(usual.toSorted((a, b) => a - b)[Math.floor(usual.length / 2)]).toBeLessThan(400);
+  expect(leaders).toHaveLength(1);
+  expect(balls.map((b) => b.seq)).toEqual(range(from + 1, balls.at(-1).seq));
 });
 
 it('admin balls do not unseat the leader', async () => {

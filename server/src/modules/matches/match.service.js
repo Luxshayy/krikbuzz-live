@@ -106,9 +106,9 @@ export class MatchService {
   async pulse(matchId) {
     const [p] = await Match.aggregate([
       { $match: { _id: matchId } },
-      { $project: { seq: 1, bowler: 1, age: { $subtract: ['$$NOW', '$beatAt'] } } },
+      { $project: { seq: 1, bowler: 1, age: { $subtract: ['$$NOW', '$beatAt'] }, midOver: { $last: '$state.innings.over.started' } } },
     ]);
-    return { seq: p.seq, bowler: p.bowler ?? null, age: p.age ?? Infinity };
+    return { seq: p.seq, bowler: p.bowler ?? null, age: p.age ?? Infinity, midOver: Boolean(p.midOver) };
   }
 
   /** Step down cleanly, so a standby need not wait to be sure we are gone. */

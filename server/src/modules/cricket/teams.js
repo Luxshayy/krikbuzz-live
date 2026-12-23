@@ -14,3 +14,20 @@ export const DEMO_TEAMS = [
     ['Samar Gill', 1], ['Imran Siddiqui', 1], ['Lakshya Rawat', 1], ['Harsh Vashisht', 1], ['Pranav Negi', 1], ['Aditya Bisht', 1],
   ]),
 ];
+
+export const FEATURE_TEAMS = [
+  squad('che', 'Chennai Breakers', 'CHE', '#e8b13f', [
+    ['Ashwin Raman'], ['Karthik Selvan'], ['Pradeep Anand'], ['Joel Mathews'], ['Vignesh Iyer'],
+    ['Surya Narayanan', 1], ['Dinesh Mani', 1], ['Rafiq Basha', 1], ['Gokul Sekar', 1], ['Naveen Pillai', 1], ['Arul Dass', 1],
+  ]),
+  squad('kol', 'Kolkata Lanterns', 'KOL', '#8f7bff', [
+    ['Soumya Dutta'], ['Rik Banerjee'], ['Anik Sarkar'], ['Tanmoy Bose'], ['Wasim Mondal'],
+    ['Debjit Roy', 1], ['Ishan Ghosh', 1], ['Sayan Paul', 1], ['Nilesh Saha', 1], ['Arka Mitra', 1], ['Subho Kundu', 1],
+  ]),
+];
+
+/** The matches that never stop. `demo` is the one the API contract names; `feature` is paced for watching. */
+export const MATCHES = [
+  { id: 'demo', teams: DEMO_TEAMS, venue: 'Marine Drive Oval, Mumbai' },
+  { id: 'feature', teams: FEATURE_TEAMS, venue: 'Harbour Lights Ground, Chennai' },
+];

@@ -3,7 +3,10 @@ import { Notice, Skeleton } from '../components/ui.jsx';
 import { useAuth } from '../context/auth.jsx';
 import { api } from '../services/api.js';
 
-const OUTCOMES = [['', 'Let the simulator decide'], ['dot', 'Dot ball'], ['one', 'Single'], ['four', 'Four'], ['six', 'Six'], ['wicket', 'Wicket'], ['wide', 'Wide'], ['noball', 'No-ball']];
+const OUTCOMES = [['', 'Let the simulator decide'], ['dot', 'Dot ball'], ['one', 'Single'], ['four', 'Four'], ['six', 'Six'], ['two', 'Two'], ['three', 'Three'], ['wicket', 'Any wicket'],
+  ['bowled', 'Bowled'], ['caught', 'Caught'], ['lbw', 'LBW'], ['run out', 'Run out'], ['stumped', 'Stumped'], ['hit wicket', 'Hit wicket'],
+  ['wide', 'Wide'], ['noball', 'No-ball'], ['bye', 'Byes'], ['legbye', 'Leg byes']];
+const MATCHES = [['demo', 'Demo match, fast'], ['feature', 'Feature match, paced']];
 
 export function AdminPage() {
   const { user, askToLogin } = useAuth();
@@ -28,7 +31,7 @@ export function AdminPage() {
     const f = new FormData(e.currentTarget);
     setBusy(true);
     try {
-      const r = await api('/matches/demo/simulate', { method: 'POST', body: { balls: Number(f.get('balls')), ...(f.get('outcome') ? { outcome: f.get('outcome') } : {}) } });
+      const r = await api(`/matches/${f.get('match')}/simulate`, { method: 'POST', body: { balls: Number(f.get('balls')), ...(f.get('outcome') ? { outcome: f.get('outcome') } : {}) } });
       setNote(`Bowled ${r.balls.length}, up to ball ${r.balls.at(-1).seq}.`);
       load();
     } catch (err) { setNote(err.message); } finally { setBusy(false); }
@@ -52,6 +55,7 @@ export function AdminPage() {
       )}
       <form className="control" onSubmit={bowl}>
         <h2>Bowl extra balls</h2>
+        <label>Match<select name="match">{MATCHES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
         <label>How many<input name="balls" type="number" min="1" max="30" defaultValue="1" required /></label>
         <label>Outcome<select name="outcome">{OUTCOMES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
         <button className="primary" disabled={busy}>{busy ? 'Bowling…' : 'Bowl'}</button>

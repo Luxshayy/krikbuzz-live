@@ -10,7 +10,7 @@ export const MAX_WICKETS = 10;
 
 const NO_BALL_DISMISSALS = new Set(['run out']);
 const WIDE_DISMISSALS = new Set(['run out', 'stumped']);
-const BOWLER_WICKETS = new Set(['bowled', 'caught', 'lbw', 'stumped']);
+const BOWLER_WICKETS = new Set(['bowled', 'caught', 'lbw', 'stumped', 'hit wicket']);
 const DISMISSALS = new Set([...BOWLER_WICKETS, 'run out']);
 
 export const formatOvers = (legalBalls) => `${Math.floor(legalBalls / BALLS_PER_OVER)}.${legalBalls % BALLS_PER_OVER}`;
@@ -107,6 +107,7 @@ function dismissalText(w, bowler) {
     case 'lbw': return `lbw b ${bowler}`;
     case 'stumped': return `st ${w.fielder} b ${bowler}`;
     case 'run out': return `run out (${w.fielder})`;
+    case 'hit wicket': return `hit wicket b ${bowler}`;
     default: return `b ${bowler}`;
   }
 }
@@ -230,6 +231,7 @@ export function applyDelivery(prev, d) {
     }
   }
 
+  const wasFreeHit = inn.freeHit;
   // A free hit carries over a wide or another no-ball until a legal ball is bowled.
   inn.freeHit = d.kind === 'noball' || (inn.freeHit && !legal);
 
@@ -266,6 +268,8 @@ export function applyDelivery(prev, d) {
     extras: { wides, noBalls, byes, legByes },
     boundary: batRuns === 4 || batRuns === 6 ? batRuns : null,
     wicket,
+    ...(d.play && { play: d.play }), // how it was played; scoring never reads it
+    ...(wasFreeHit && { freeHit: true }),
     batter: { id: striker.id, name: striker.name },
     bowler: { id: bowler.id, name: bowler.name },
     score,

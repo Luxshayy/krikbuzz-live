@@ -177,3 +177,43 @@ it.each(OUTCOMES)('forced outcome "%s" is always a valid delivery', (force) => {
   let state = start();
   for (let i = 0; i < 60 && !state.complete; i += 1) ({ state } = applyDelivery(state, generateDelivery(state, { force })));
 });
+
+describe('how a ball was played', () => {
+  const bowl = (state, force, random) => applyDelivery(state, generateDelivery(state, { force, random }));
+
+  it('always agrees with the result it belongs to', () => {
+    const random = seeded(11);
+    let state = start();
+    const seen = new Set();
+    for (let i = 0; i < 6000; i += 1) {
+      if (state.complete) state = start(20, state.loop + 1);
+      const r = bowl(state, undefined, random);
+      ({ state } = r);
+      const { ball } = r;
+      const { contact, angle, air } = ball.play;
+      const type = ball.wicket?.type;
+      seen.add(type ?? contact);
+      if (ball.batRuns || type === 'caught' || type === 'run out') expect(contact).toBe('hit');
+      if (ball.batRuns === 6 || type === 'caught') expect(air).toBe(true);
+      if (ball.extras.byes || ['bowled', 'stumped', 'hit wicket'].includes(type)) expect(contact).not.toBe('hit');
+      if (type === 'lbw' || ball.extras.legByes) expect(contact).toBe('pad');
+      if (contact === 'hit') expect(angle === 180 || Math.abs(angle) <= 70).toBe(true);
+      else expect(angle).toBeUndefined();
+    }
+    expect([...seen].sort()).toEqual(['blocked', 'bowled', 'caught', 'hit', 'hit wicket', 'lbw', 'left', 'missed', 'pad', 'run out', 'stumped']);
+  });
+
+  it('marks a free hit until a legal ball is bowled', () => {
+    let state = start();
+    const flags = ['noball', 'wide', 'dot', 'dot'].map((f) => { const r = bowl(state, f); ({ state } = r); return Boolean(r.ball.freeHit); });
+    expect(flags).toEqual([false, true, true, false]);
+  });
+
+  it('hit wicket is the bowler\'s wicket, and can\'t happen on a free hit', () => {
+    let r = bowl(start(), 'hit wicket');
+    expect(r.ball.wicket).toMatchObject({ type: 'hit wicket', text: `hit wicket b ${r.ball.bowler.name}` });
+    expect(r.ball.bowling.wickets).toBe(1);
+    r = bowl(bowl(start(), 'noball').state, 'hit wicket');
+    expect(r.ball.wicket.type).toBe('run out');
+  });
+});

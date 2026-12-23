@@ -69,7 +69,11 @@ export function useMatch(id) {
 
     const watchSilence = () => {
       clearTimeout(silence);
-      silence = setTimeout(() => ws?.close(), 12_000); // a ball is due every 3 s, so 12 s means a dead link
+      // Quiet can be a break between overs, so ask before deciding the link is dead.
+      silence = setTimeout(() => {
+        if (ws?.readyState === 1) ws.send('{"type":"ping"}');
+        silence = setTimeout(() => ws?.close(), 5000);
+      }, 10_000);
     };
 
     function connect() {
