@@ -36,7 +36,7 @@ The default model is `gemini-3.5-flash-lite`, listed as stable with no shutdown 
 
 ## 3. GitHub
 
-- [ ] Push the repository and check that the `test` workflow passes. It passed on the first push (159 tests); the animation work has not been pushed yet.
+- [ ] Check that the `test` workflow passed on the commit you are about to deploy. It runs on every push and pull request.
 
 ## 4. Render
 
