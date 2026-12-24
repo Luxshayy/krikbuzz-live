@@ -121,6 +121,12 @@ export class CommunityService {
     return rows.map(({ ball, seen, text }) => ({ ball, seen, text }));
   }
 
+  /** An AI line for a ball, in place of an older one. */
+  async keepLine(id, line) {
+    await this.models.Line.updateOne({ matchId: id, ball: line.ball }, { $set: line }, { upsert: true });
+    this.#tell({ type: 'line', matchId: id, line });
+  }
+
   /** Public matches only. Live: latest ball first. Upcoming: soonest first. Completed: newest first. */
   async list({ status, q = '', city = '', ground = '', after, limit = 12 }) {
     const find = async (which) => {
@@ -320,6 +326,7 @@ export class CommunityService {
         this.logs.set(id, log);
         await this.#save(m, log);
         this.#tell({ type: 'events', matchId: id, seq: log.at(-1).seq });
+        this.onScored?.(id, log.slice(-saved));
       }
       return { accepted, seq: log.at(-1)?.seq ?? 0, ...(refused && { refused }) };
     });

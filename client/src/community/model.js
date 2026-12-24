@@ -1,5 +1,5 @@
 import { build, oversBowled } from '../../../shared/community/engine.js';
-import { howOut, line } from '../../../shared/community/words.js';
+import { howOut, line, withNames } from '../../../shared/community/words.js';
 import { setupOf } from './outbox.js';
 
 const FAILED = { status: 'ready', innings: [], feed: [], people: {}, needs: null };
@@ -39,7 +39,7 @@ export function toBall(b, state, match, lines = []) {
     score: { ...b.score, teamId: inn?.batting, team: team?.name, short: team?.name },
     overComplete: Boolean(b.overDone), inningsComplete: Boolean(b.inningsDone), overRuns: b.overRuns ?? 0, overWickets: b.overWickets ?? 0,
     side: Math.min(11, fielding.length), keeper: fielding.find((p) => p.keeper)?.id ?? null, left: state.people[b.striker]?.hand === 'left', freeNext: match.rules.freeHit === true,
-    commentary: ai ? { text: said.text, source: 'ai' } : { text: line(b, state.people, match.teams), source: 'auto' },
+    commentary: ai ? { text: withNames(said.text, b, state.people), source: 'ai' } : { text: line(b, state.people, match.teams), source: 'auto' },
   };
 }
 

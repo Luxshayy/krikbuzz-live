@@ -11,7 +11,8 @@ export const SETTINGS = {
   correctForMs: 24 * 3_600_000, // after the match
   homeRefreshMs: 15_000,
   scorerLinkMs: 24 * 3_600_000,
-  aiPerMinute: 2,
+  aiPerMinute: 2, // for all friendly matches together: the main matches come first
+  aiPerDay: 150,
   directionWaitMs: 4000,
   members: 500,
   text: { name: 60, team: 30, player: 24, place: 40, description: 200 },

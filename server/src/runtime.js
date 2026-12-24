@@ -56,7 +56,7 @@ export async function startRuntime({ env, log, dbName, redis, aiCall, runner: ru
   }
   const runner = runners[0] ?? null;
 
-  const community = listen ? startCommunity({ env, log, auth, limiter, redis, dbName }) : null;
+  const community = listen ? startCommunity({ env, log, auth, limiter, redis, dbName, mainAi: ai, aiCall }) : null;
   let server = null;
   if (listen) {
     const status = () => ({ simulator: runner?.status() ?? null, ai: { provider: env.AI_PROVIDER, available: ai.available }, redis: Boolean(redis) });

@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { HttpError } from '../common/errors.js';
+import { AiProvider } from '../modules/ai/provider.js';
 import { Bus } from '../realtime/bus.js';
 import { CommunityAsk } from './ask.js';
+import { CommunityCommentary } from './commentary.js';
 import { CommunityLive } from './live.js';
 import { communityModels } from './models.js';
 import { communityRouter } from './routes.js';
@@ -13,7 +15,7 @@ import { CommunityService } from './service.js';
  * Nothing here can hold up or break the main matches: it starts beside them, and if its
  * database is missing or down, only this part is off.
  */
-export function startCommunity({ env, log, auth, limiter, redis, dbName }) {
+export function startCommunity({ env, log, auth, limiter, redis, dbName, mainAi, aiCall }) {
   const own = env.COMMUNITY_MONGODB_URI;
   const uri = own ?? (env.NODE_ENV === 'production' ? null : env.MONGODB_URI);
   const off = Router();
@@ -36,6 +38,7 @@ export function startCommunity({ env, log, auth, limiter, redis, dbName }) {
     closed = true;
     clearInterval(sweeper);
     clearTimeout(again);
+    c.commentary?.stop();
     c.live?.close();
     sub?.disconnect();
     await connection.close().catch(() => {});
@@ -48,6 +51,9 @@ export function startCommunity({ env, log, auth, limiter, redis, dbName }) {
     c.service = new CommunityService({ models, bus, log });
     c.live = new CommunityLive({ service: c.service, auth, bus, log });
     c.on = communityRouter({ service: c.service, auth, limiter, ask: new CommunityAsk({ service: c.service }) });
+    // An AI of its own, so a limit it runs into never pauses the main matches' AI.
+    c.commentary = new CommunityCommentary({ service: c.service, ai: new AiProvider(env, { log, call: aiCall }), main: mainAi, log });
+    c.commentary.start();
     sweeper = setInterval(() => c.service.closeForgotten().catch((err) => log.warn({ err: err.message }, 'could not look for forgotten matches')), 600_000);
     sweeper.unref();
     return true;

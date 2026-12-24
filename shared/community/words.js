@@ -4,6 +4,20 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const nameIn = (people) => (id) => (id === 'sub' ? 'a substitute' : people[id]?.name ?? 'someone');
 
+/** Who stands behind each stand-in of an AI line. */
+export const ROLES = {
+  '[batter]': (b) => b.striker,
+  '[bowler]': (b) => b.bowler,
+  '[out]': (b) => b.wicket?.player,
+  '[fielder]': (b) => (b.wicket?.by?.length === 1 && b.wicket.by[0] !== b.bowler ? b.wicket.by[0] : null),
+};
+
+/** An AI line with today's names in it. */
+export function withNames(text, b, people) {
+  const name = nameIn(people);
+  return cap(text.replace(/\[[a-z]+\]/g, (r) => name(ROLES[r]?.(b))));
+}
+
 /** "c Dev b Kabir", as it goes on a scorecard. */
 export function howOut(out, people) {
   if (!out) return 'not out';
