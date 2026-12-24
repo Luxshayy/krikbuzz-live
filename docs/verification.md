@@ -1,7 +1,7 @@
 # What is verified, and what is not
 
 Last checked 25 December 2026, on one Windows laptop with a local MongoDB 7. All 425 tests pass there: 348 unit and 77 against the running app.
-The version before the interface polish, `1a8f93b` with 247 tests, also passed on GitHub's Linux runner.
+The version before the interface polish, `d74fc69` with 247 tests, also passed on GitHub's Linux runner.
 
 ## Tested against the real app and a real MongoDB
 

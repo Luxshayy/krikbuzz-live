@@ -4,7 +4,7 @@ What the interface looked like before the polish of 25 December 2026, what chang
 
 ## Audit
 
-Every page and match section of `1a8f93b`, at 320 to 1920 px, read next to its code.
+Every page and match section of `d74fc69`, at 320 to 1920 px, read next to its code.
 
 ### Good already, and kept
 

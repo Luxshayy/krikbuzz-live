@@ -1,6 +1,6 @@
 # Community matches: the plan
 
-25 December 2026. Built on `ui-polish` at `93d9428`, on the branch `community-matches`. The main matches are `demo` and `feature`; their admin is `/admin`.
+25 December 2026. Built on `ui-polish` at `08942b0`, on the branch `community-matches`. The main matches are `demo` and `feature`; their admin is `/admin`.
 
 ## How it works
 
