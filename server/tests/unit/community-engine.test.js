@@ -526,3 +526,26 @@ describe('always true, whatever happens', () => {
     expect((performance.now() - began) / 20).toBeLessThan(50);
   });
 });
+
+describe('taking a ball back and putting it back', () => {
+  const events = [
+    { seq: 1, at: 1, type: 'start', openers: ['a1', 'a2'], bowler: 'b1' },
+    { seq: 2, at: 2, type: 'ball', kind: 'valid', striker: 'a1', other: 'a2', bowler: 'b1', off: 'bat', boundary: 4 },
+    { seq: 3, at: 3, type: 'revise', changes: [{ target: 2, event: null }] },
+  ];
+  const ball = (state) => state.feed.find((b) => b.seq === 2);
+
+  it('is not called a correction when nothing changed', () => {
+    const { seq, at, ...same } = events[1];
+    const back = build(setup(3), [...events, { seq: 4, at: 4, type: 'revise', changes: [{ target: 2, event: { off: 'bat', ...same } }] }]);
+    expect(ball(back).revised).toBeUndefined();
+    expect(back.innings[0].runs).toBe(4);
+  });
+
+  it('is one when something did', () => {
+    const { seq, at, ...same } = events[1];
+    const back = build(setup(3), [...events, { seq: 4, at: 4, type: 'revise', changes: [{ target: 2, event: { ...same, boundary: 6 } }] }]);
+    expect(ball(back).revised).toBe(4);
+    expect(back.innings[0].runs).toBe(6);
+  });
+});

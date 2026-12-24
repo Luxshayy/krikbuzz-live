@@ -39,7 +39,8 @@ export function effective(events) {
     for (const { target, event } of e.changes ?? []) {
       const was = first.get(target);
       if (!was) throw new RuleError('no_such_event', 'That ball isn’t in this match.', target);
-      if (event) now.set(target, { ...event, seq: target, at: was.at, revised: e.seq });
+      // Taken back and then put back as it was: nothing has been corrected.
+      if (event) now.set(target, alike(event, was) ? was : { ...event, seq: target, at: was.at, revised: e.seq });
       else now.delete(target);
     }
     if (e.swap) {
@@ -50,6 +51,9 @@ export function effective(events) {
   }
   return [...now.values()].sort((x, y) => x.seq - y.seq);
 }
+
+const plain = ({ seq, at, ...e }) => JSON.stringify(e, Object.keys(e).concat(Object.keys(e.wicket ?? {})).sort());
+const alike = (a, b) => plain(a) === plain(b);
 
 function exchange(e, other) {
   const out = { ...e };
@@ -282,10 +286,11 @@ class Game {
       if (!['run out', 'retired hurt', 'retired out'].includes(how)) fail('unknown_wicket', 'Choose how the batter left.');
       inn[inn.facing === player ? 'facing' : 'other'] = null;
     }
-    const over = overs(inn);
+    const label = overs(inn);
+    const over = Math.max(1, inn.overs.length);
     this.dismiss(inn, player, { type: how, by: e.by ?? [], bowler: null });
     this.replaceOut(inn, e.next, e.agreed);
-    this.s.feed.push({ type: 'out', seq: e.seq, at: e.at, innings: inn.n, how, player, by: e.by ?? [], over, score: this.score(inn), inningsDone: Boolean(inn.ended) });
+    this.s.feed.push({ type: 'out', seq: e.seq, at: e.at, innings: inn.n, how, player, by: e.by ?? [], label, over, score: this.score(inn), inningsDone: Boolean(inn.ended) });
   }
 
   on_replace(e) {
@@ -370,7 +375,7 @@ class Game {
   on_penalty(e) {
     if (!this.s.innings.length) fail('no_innings', 'Start the match first.');
     this.penalty(e.to, e.runs ?? 5);
-    this.s.feed.push({ type: 'penalty', seq: e.seq, at: e.at, innings: this.inn.n, to: e.to, runs: e.runs ?? 5, reason: e.reason ?? '', score: this.score(this.inn) });
+    this.s.feed.push({ type: 'penalty', seq: e.seq, at: e.at, innings: this.inn.n, label: overs(this.inn), over: Math.max(1, this.inn.overs.length), to: e.to, runs: e.runs ?? 5, reason: e.reason ?? '', score: this.score(this.inn) });
     this.review();
   }
 
@@ -517,7 +522,7 @@ class Game {
     for (const b of s.feed) {
       if (b.type !== 'ball') continue;
       const shot = this.shots.get(b.seq);
-      b.shot = shot && canHaveShot(b) ? { touch: shot.touch, angle: shot.angle ?? null, sector: shot.sector ?? null, distance: shot.distance ?? null, exact: shot.angle != null } : null;
+      b.shot = shot && canHaveShot(b) ? { touch: shot.touch, angle: shot.angle ?? null, sector: shot.sector ?? null, distance: shot.distance ?? null, exact: shot.angle != null, seq: shot.revised ?? shot.seq } : null;
     }
     for (const inn of s.innings) {
       inn.score = this.score(inn);
