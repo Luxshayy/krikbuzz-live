@@ -1,7 +1,7 @@
 # What is verified, and what is not
 
-Last checked 24 December 2026, on one Windows laptop with a local MongoDB 7. All 247 tests pass there.
-Before the animations were added, the 159 tests of that version also passed on GitHub's Linux runner.
+Last checked 25 December 2026, on one Windows laptop with a local MongoDB 7. All 279 tests pass there.
+The version before the interface polish, `1a8f93b` with 247 tests, also passed on GitHub's Linux runner.
 
 ## Tested against the real app and a real MongoDB
 
@@ -16,6 +16,32 @@ Before the animations were added, the 159 tests of that version also passed on G
 | The simulator looping, commentary and summaries staying off the ball's path | `live.test.js`, with a stand-in AI |
 | Every animation scene, and what the page may show while one plays | `stage.test.js`, 78 checks. Results in a real browser are in [animation.md](animation.md#status-24-december-2026) |
 | Chat rate limit, the word filter, 422 for abuse | `contract.test.js`, `ai.test.js` |
+| What the page works out for itself between refreshes: score, scorecard, partnership, prediction deadline | `page.test.js`, against the server's engine after every ball of two matches |
+| Themes, contrast in both, no stray colours | `design.test.js` |
+
+## The interface (25 December 2026)
+
+Checked in Microsoft Edge, headless, on the production build with a throwaway database and no AI key. What changed and why is in [design.md](design.md).
+
+| Check | Result |
+|---|---|
+| 11 pages and sections at 15 widths, 320 to 2560 px | Nothing sticks out or is cut off. 2,580 buttons, links and fields probed: none is covered, and each can be pressed over at least 40 px of height |
+| The longest names and scores we have, at 7 phone widths, 320 to 430 px | A score such as 238/10 stays on one line. No name is cut on the board or under the picture, and every batter and dismissal in the scorecard takes one line |
+| Every page in both themes, on phone, tablet and desktop | Looked at one by one. So were 22 special states: loading, empty, failed, locked, blocked, offline |
+| Themes | The first visit follows the device. No flash of the wrong theme in 74 recorded frames. Changing it during a ball keeps the ball playing, half-typed text in place and the one live connection open |
+| Keyboard | Menus, tabs, dialogs and forms work without a mouse. The focus was visible at every stop of eight walks through the pages |
+| Movement while loading, and during play | Layout shift at most 0.014 and 0.012. Under 0.1 counts as good |
+| Drawing the animation, phone size with the processor slowed 4 times | 2.7% of frames over 33 ms in the dark, 2.5% in daylight |
+| An innings change at 390, 820 and 1280 px | The board keeps its exact height, and the finished total stays up until the chase begins |
+| Scrolling the match page at seven screen sizes | A score is in sight at all 644 positions tried |
+| Announcements for screen readers | Boundaries, wickets and ends of overs: 10 for 21 balls of the quick match |
+| Reduced motion | Nothing animates |
+| Real actions | Predict and earn points, send a chat message, have an abusive one held with its words kept, ask, sign up, bowl balls as an admin, be kept out as a fan |
+| Five rounds of the whole app | Memory 3.6 to 4.6 MB, no listeners left behind |
+| Without a network | The saved score opens in the chosen theme, with its typefaces |
+| Download, gzipped, as the build reports it | JavaScript 124 KB, styles 10 KB. Insights and match control load only when opened, 2 to 3 KB each |
+
+With a real Gemini key, 118 of the last 120 commentary lines on the page were labelled as written by the AI.
 
 ## Measured on one machine
 
@@ -60,7 +86,7 @@ Sign-up, predictions and points, chat history, Ask, scorecard, insights, leaderb
 - **Wicket notifications** reaching a device. Only the signed request was built.
 - **Voice questions** with a real microphone.
 - **Render and Atlas**, and `render.yaml`. Atlas free clusters run MongoDB 8.0; we have only used 7.0.
-- **Animations on a real phone**, in Safari or in Firefox, and the sounds by ear.
+- **The app on a real phone**, in Safari or in Firefox, and the animation's sounds by ear.
 - **Screen readers.** Labels, roles and live regions are in place, but no one has tried them with a reader.
 
 ## Known limits

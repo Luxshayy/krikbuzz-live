@@ -29,7 +29,9 @@ One fixed viewpoint: behind the striker's stumps, looking down the pitch. Stumps
 
 Everything has a position in metres and goes through one perspective projection. The camera only makes one slow move per ball: wider to follow a shot, or closer to a decision.
 
-Colours come from the app: midnight sky, deep green outfield, straw pitch, chalk lines, team colours for kits. The one bold accent is real: LED stumps and bails that light red when broken.
+The ground follows the app's theme. By night: midnight sky, deep green outfield, floodlights. By day: a pale stand, sunlit grass and one low sun, so every shadow falls the same way. Kits wear the team colours in both. The one bold accent is real: LED stumps and bails that light red when broken.
+
+A change of theme, or of the side batting, can come in the middle of a ball. The ball plays on, and the picture fades to its new colours in about a quarter of a second.
 
 ## Ball fields added (both optional, old clients ignore them)
 
@@ -62,6 +64,8 @@ Built and checked in a real browser (Microsoft Edge, headless) against the runni
 | Memory over those 18 s | No growth beyond 0.2 MB |
 
 `server/tests/unit/stage.test.js` checks every scene: the result matches the ball for two full random matches, the ball never jumps or sinks into the ground, a four crosses the rope on the ground and a six in the air, and every scene fits between balls at both speeds.
+
+The interface polish of 25 December added daylight and moved the board around the picture. The scenes, their timings and the rules for when the score may change are the same code as before.
 
 Not checked: a real phone, Safari or Firefox, and how the sounds sound. The sound button and its errors were tested, but nobody has listened yet.
 
