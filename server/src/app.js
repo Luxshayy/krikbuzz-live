@@ -27,7 +27,7 @@ const pageQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).defa
 const askBody = z.object({ question: z.string().trim().min(2, 'ask a question first').max(300, 'must be at most 300 characters') });
 const simulateBody = z.object({ balls: z.number().int().min(1).max(30).default(1), outcome: z.enum(OUTCOMES).optional() });
 
-export function createApp({ env, log, auth, limiter, matches, predictions, chat, ask, push, hub, replay, status }) {
+export function createApp({ env, log, auth, limiter, matches, predictions, chat, ask, push, hub, replay, status, community }) {
   const app = express();
   app.set('trust proxy', 1);
   app.use(helmet({
@@ -143,6 +143,8 @@ export function createApp({ env, log, auth, limiter, matches, predictions, chat,
       uptimeSeconds: Math.round(process.uptime()), memoryMb: Math.round(process.memoryUsage().rss / 1e6), ...status(),
     });
   });
+
+  app.use('/api/community', community.router);
 
   app.use('/api', () => { throw new HttpError(404, 'not_found', 'There is nothing at this address.'); });
 

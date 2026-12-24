@@ -1,6 +1,7 @@
 import http from 'node:http';
 import mongoose from 'mongoose';
 import { createApp } from './app.js';
+import { startCommunity, upgradesFor } from './community/index.js';
 import { MemoryRateLimiter, RedisRateLimiter } from './common/rateLimit.js';
 import { connectDb } from './database/models.js';
 import { AiProvider } from './modules/ai/provider.js';
@@ -55,12 +56,13 @@ export async function startRuntime({ env, log, dbName, redis, aiCall, runner: ru
   }
   const runner = runners[0] ?? null;
 
+  const community = listen ? startCommunity({ env, log, auth, limiter, redis, dbName }) : null;
   let server = null;
   if (listen) {
     const status = () => ({ simulator: runner?.status() ?? null, ai: { provider: env.AI_PROVIDER, available: ai.available }, redis: Boolean(redis) });
-    const app = createApp({ env, log, auth, limiter, matches, predictions, chat, ask, push, hub, replay, status });
+    const app = createApp({ env, log, auth, limiter, matches, predictions, chat, ask, push, hub, replay, status, community });
     server = http.createServer(app);
-    hub.attach(server);
+    hub.attach(upgradesFor(server, community));
     await new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(env.PORT, resolve);
@@ -72,6 +74,7 @@ export async function startRuntime({ env, log, dbName, redis, aiCall, runner: ru
     closing ??= (async () => {
       await Promise.all(runners.map((r) => r.stop())); // steps down, so another instance takes over on the next beat
       hub?.close();
+      await community?.close();
       if (server) await new Promise((r) => { server.close(r); setTimeout(() => server.closeAllConnections(), 1500).unref(); });
       limiter.close();
       redis?.pub.disconnect();
@@ -80,5 +83,5 @@ export async function startRuntime({ env, log, dbName, redis, aiCall, runner: ru
     })();
     return closing;
   };
-  return { server, port: server?.address().port, bus, hub, runner, matches, predictions, auth, ai, chat, ask, push, limiter, close };
+  return { server, port: server?.address().port, bus, hub, runner, matches, predictions, auth, ai, chat, ask, push, limiter, community, close };
 }

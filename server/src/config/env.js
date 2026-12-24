@@ -9,6 +9,7 @@ const schema = z.object({
   ROLE: opt(z.enum(['all', 'web', 'worker']).default('all')),
   LOG_LEVEL: opt(z.string().default('info')),
   MONGODB_URI: opt(z.string().optional()),
+  COMMUNITY_MONGODB_URI: opt(z.string().optional()), // friendly matches; without it they are off in production
   REDIS_URL: opt(z.string().optional()),
   JWT_SECRET: opt(z.string().optional()),
   ADMIN_EMAIL: opt(z.email().optional()),
