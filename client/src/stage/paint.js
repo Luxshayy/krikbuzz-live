@@ -4,6 +4,40 @@ import { clamp, CREASE, H, HORIZON, noise, PITCH, project, ROPE, tumble, W } fro
 const TAU = Math.PI * 2;
 const BALL = '#e0352f';
 const LED = '#ff5a4d';
+
+/**
+ * The same ground in two lights, to go with the page: floodlit at night, sunlit by
+ * day. Only colours and shadows differ. Every scene, movement and timing is shared.
+ */
+export const LIGHTS = {
+  dark: {
+    sky: ['#0a111d', '#1b3047'], lamps: true, pylon: '#2c4058',
+    stand: '#101c2c', roof: '#24364c', tier: '#2b3f57', veil: 'rgb(12 21 34 / .3)',
+    fans: (team) => ['#5d7189', '#74879d', '#8a6d5a', '#a28468', '#4c6480', '#92a3b5', blend(team, '#5d7189', 0.45), blend(team, '#24364c', 0.25)],
+    faces: ['#b08a6c', '#7d5b45'], dim: 0.6, neutral: '#c3ced9', cheerSkin: '#a8734d', cheerDim: 0.32,
+    board: '#17263a', lettering: 'rgb(163 179 199 / .42)',
+    turf: ['#1a4a42', '#1f5a4a', '#1c4f45'], mown: 'rgb(180 235 190 / .055)',
+    pool: ['rgb(214 244 214 / .13)', 'rgb(12 21 34 / 0)', 'rgb(12 21 34 / .55)'], ring: 'rgb(244 247 250 / .4)',
+    straw: ['#93885f', '#b3a476', '#c2b185'],
+    shade: '6 18 22', cast: 0.13, casts: [[-0.6, 0.66, 0.1, -0.05], [0.6, 0.66, 0.1, 0.05]], // several lamps, several shadows
+    trail: '255 236 226', tracer: '255 244 236', glint: 'rgb(255 240 232 / .6)', crossing: '255 214 120',
+    edge: ['rgb(12 21 34 / .4)', 'rgb(12 21 34 / 0)', 'rgb(12 21 34 / .28)'],
+  },
+  light: {
+    sky: ['#79b0da', '#d5e7f1'], lamps: false, pylon: '#8fa1af',
+    stand: '#a9b8c3', roof: '#dfe7ec', tier: '#e9eff2', veil: 'rgb(226 236 242 / .34)',
+    fans: (team) => ['#5a7391', '#f4f7f9', '#c2694f', '#e2b45c', '#3f6a94', '#ffffff', blend(team, '#ffffff', 0.12), team],
+    faces: ['#a87f5f', '#7d5b45'], dim: 0.36, neutral: '#ffffff', cheerSkin: '#a8734d', cheerDim: 0.02,
+    board: '#24476a', lettering: 'rgb(255 255 255 / .62)',
+    turf: ['#5d9a55', '#6aa85e', '#5b9853'], mown: 'rgb(255 255 214 / .11)',
+    pool: ['rgb(255 252 214 / .2)', 'rgb(255 255 255 / 0)', 'rgb(20 60 34 / .2)'], ring: 'rgb(255 255 255 / .7)',
+    straw: ['#b9a672', '#cbb884', '#d6c493'],
+    shade: '18 48 24', cast: 0.27, casts: [[-0.66, 0.74, 0.13, -0.04]], // one sun, one shadow
+    trail: '140 22 22', tracer: '150 26 26', glint: 'rgb(96 10 12 / .55)', crossing: '255 196 60',
+    edge: ['rgb(240 247 251 / .42)', 'rgb(240 247 251 / 0)', 'rgb(16 48 28 / .1)'],
+  },
+};
+let light = LIGHTS.dark; // set at the start of every paint; painting never waits, so it can't change halfway
 // The ground picture is wider and taller than the view, because the camera moves over it.
 const GROUND = { x: -420, y: -190, w: 1240, h: 450, scale: 2.2 };
 
@@ -32,7 +66,8 @@ const TIERS = [{ rows: 12, out: 5.5, z: 1.7 }, { rows: 14, out: 15.5, z: 9 }];
 const seat = (tier, row, phi) => ring(phi, TIERS[tier].out + row * 0.72, TIERS[tier].z + row * 0.47);
 
 /** Everything that never moves, painted once. */
-export function paintGround(team) {
+export function paintGround(team, lit = LIGHTS.dark) {
+  light = lit;
   const canvas = document.createElement('canvas');
   canvas.width = GROUND.w * GROUND.scale;
   canvas.height = GROUND.h * GROUND.scale;
@@ -41,20 +76,22 @@ export function paintGround(team) {
   ctx.translate(-GROUND.x, -GROUND.y);
 
   const sky = ctx.createLinearGradient(0, GROUND.y, 0, HORIZON);
-  sky.addColorStop(0, '#0a111d');
-  sky.addColorStop(1, '#1b3047');
+  sky.addColorStop(0, light.sky[0]);
+  sky.addColorStop(1, light.sky[1]);
   ctx.fillStyle = sky;
   ctx.fillRect(GROUND.x, GROUND.y, GROUND.w, GROUND.h);
 
   for (const phi of [-0.62, 0.62]) { // floodlights
     const [base, top] = [project(ring(phi, 28, 0)), project(ring(phi, 28, 27))];
-    const glow = ctx.createRadialGradient(top.x, top.y, 2, top.x, top.y, 95);
-    glow.addColorStop(0, 'rgb(226 240 255 / .5)');
-    glow.addColorStop(0.25, 'rgb(190 215 245 / .14)');
-    glow.addColorStop(1, 'rgb(190 215 245 / 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(top.x - 100, top.y - 100, 200, 200);
-    ctx.strokeStyle = '#2c4058';
+    if (light.lamps) {
+      const glow = ctx.createRadialGradient(top.x, top.y, 2, top.x, top.y, 95);
+      glow.addColorStop(0, 'rgb(226 240 255 / .5)');
+      glow.addColorStop(0.25, 'rgb(190 215 245 / .14)');
+      glow.addColorStop(1, 'rgb(190 215 245 / 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(top.x - 100, top.y - 100, 200, 200);
+    }
+    ctx.strokeStyle = light.pylon;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(base.x, base.y);
@@ -69,13 +106,13 @@ export function paintGround(team) {
   }
 
   // Stand: two tiers, back wall and roof edge.
-  ctx.fillStyle = '#101c2c';
+  ctx.fillStyle = light.stand;
   band(ctx, [5, 0], [26, 17.6]);
   ctx.fill();
-  ctx.fillStyle = '#24364c';
+  ctx.fillStyle = light.roof;
   band(ctx, [26, 17.2], [21, 17.8]);
   ctx.fill();
-  const people = ['#5d7189', '#74879d', '#8a6d5a', '#a28468', '#4c6480', '#92a3b5', blend(team, '#5d7189', 0.45), blend(team, '#24364c', 0.25)];
+  const people = light.fans(team);
   TIERS.forEach(({ rows }, tier) => {
     for (let row = rows - 1; row >= 0; row -= 1) {
       const step = 0.0098;
@@ -83,30 +120,30 @@ export function paintGround(team) {
         const n = noise(i * 13 + row * 331 + tier * 7919);
         if (n < 0.1) continue;
         const p = project(seat(tier, row, i * step + (n - 0.5) * step * 0.5));
-        const dim = 0.6 + 0.24 * noise(i + row * 17) - (tier ? 0 : 0.06);
-        ctx.fillStyle = blend(people[Math.floor(n * 977) % people.length], '#101c2c', dim);
+        const dim = light.dim + 0.24 * noise(i + row * 17) - (tier ? 0 : 0.06);
+        ctx.fillStyle = blend(people[Math.floor(n * 977) % people.length], light.stand, dim);
         ctx.beginPath();
         ctx.ellipse(p.x, p.y + 0.36 * p.s, 0.25 * p.s, 0.3 * p.s, 0, Math.PI, TAU);
         ctx.lineTo(p.x + 0.25 * p.s, p.y + 0.6 * p.s);
         ctx.lineTo(p.x - 0.25 * p.s, p.y + 0.6 * p.s);
         ctx.fill();
-        ctx.fillStyle = blend(noise(i * 3 + row) > 0.5 ? '#b08a6c' : '#7d5b45', '#101c2c', dim - 0.04);
+        ctx.fillStyle = blend(light.faces[noise(i * 3 + row) > 0.5 ? 0 : 1], light.stand, dim - 0.04);
         ctx.beginPath();
         ctx.arc(p.x, p.y - 0.06 * p.s, 0.125 * p.s, 0, TAU);
         ctx.fill();
       }
     }
   });
-  ctx.fillStyle = '#2b3f57'; // front of the upper tier
+  ctx.fillStyle = light.tier; // front of the upper tier
   band(ctx, [14.6, 7.3], [14.6, 8.7]);
   ctx.fill();
 
-  ctx.fillStyle = 'rgb(12 21 34 / .3)'; // keep the stand behind the play
+  ctx.fillStyle = light.veil; // keep the stand behind the play
   band(ctx, [4.5, 0], [22, 18]);
   ctx.fill();
 
   // Boards
-  ctx.fillStyle = '#17263a';
+  ctx.fillStyle = light.board;
   band(ctx, [3.4, 0], [3.4, 1.15]);
   ctx.fill();
   ctx.textAlign = 'center';
@@ -117,7 +154,7 @@ export function paintGround(team) {
     ctx.translate(p.x, p.y);
     ctx.rotate(-i * 0.004);
     ctx.font = `700 ${0.82 * p.s}px 'Sofia Sans Extra Condensed Variable', sans-serif`;
-    ctx.fillStyle = 'rgb(163 179 199 / .42)';
+    ctx.fillStyle = light.lettering;
     ctx.fillText('Krikbuzz Live', 0, 0);
     ctx.restore();
   }
@@ -131,24 +168,20 @@ export function paintGround(team) {
   ctx.closePath();
   ctx.clip();
   const turf = ctx.createLinearGradient(0, 84, 0, 250);
-  turf.addColorStop(0, '#1a4a42');
-  turf.addColorStop(0.35, '#1f5a4a');
-  turf.addColorStop(1, '#1c4f45');
+  [0, 0.35, 1].forEach((at, i) => turf.addColorStop(at, light.turf[i]));
   ctx.fillStyle = turf;
   ctx.fillRect(GROUND.x, 60, GROUND.w, 220);
   for (let y = -8; y < 52; y += 8) {
-    ctx.fillStyle = 'rgb(180 235 190 / .055)';
+    ctx.fillStyle = light.mown;
     quad(ctx, [-90, y, 0], [90, y, 0], [90, y + 4, 0], [-90, y + 4, 0]);
     ctx.fill();
   }
   const pool = ctx.createRadialGradient(200, 150, 20, 200, 150, 420);
-  pool.addColorStop(0, 'rgb(214 244 214 / .13)');
-  pool.addColorStop(0.5, 'rgb(12 21 34 / 0)');
-  pool.addColorStop(1, 'rgb(12 21 34 / .55)');
+  [0, 0.5, 1].forEach((at, i) => pool.addColorStop(at, light.pool[i]));
   ctx.fillStyle = pool;
   ctx.fillRect(GROUND.x, 60, GROUND.w, 220);
 
-  ctx.fillStyle = 'rgb(244 247 250 / .4)'; // inner ring
+  ctx.fillStyle = light.ring; // inner ring
   for (let i = -26; i <= 26; i += 1) {
     const a = i * 0.085;
     const p = project([25 * Math.sin(a), 9 + 24 * Math.cos(a), 0]);
@@ -159,9 +192,7 @@ export function paintGround(team) {
 
   // Pitch
   const straw = ctx.createLinearGradient(0, project([0, 23, 0]).y, 0, 262);
-  straw.addColorStop(0, '#93885f');
-  straw.addColorStop(0.5, '#b3a476');
-  straw.addColorStop(1, '#c2b185');
+  [0, 0.5, 1].forEach((at, i) => straw.addColorStop(at, light.straw[i]));
   ctx.fillStyle = straw;
   quad(ctx, [-1.42, -3, 0], [1.42, -3, 0], [1.42, 23, 0], [-1.42, 23, 0]);
   ctx.fill();
@@ -206,20 +237,20 @@ export function paintGround(team) {
 
 function shadow(ctx, x, y, w, alpha) {
   const p = project([x, y, 0]);
-  ctx.fillStyle = `rgb(6 18 22 / ${alpha})`;
+  ctx.fillStyle = `rgb(${light.shade} / ${alpha})`;
   ctx.beginPath();
   ctx.ellipse(p.x, p.y, w * p.s, w * 0.3 * p.s, 0, 0, TAU);
   ctx.fill();
 }
 
-/** Two faint streaks as well, because floodlights throw more than one shadow. */
+/** Where they stand, and the shadows the light throws: two faint ones from floodlights, one from the sun. */
 function footing(ctx, x, y) {
   shadow(ctx, x, y, 0.36, 0.34);
   const p = project([x, y, 0]);
-  for (const k of [-1, 1]) {
-    ctx.fillStyle = 'rgb(6 18 22 / .13)';
+  ctx.fillStyle = `rgb(${light.shade} / ${light.cast})`;
+  for (const [side, long, thick, turn] of light.casts) {
     ctx.beginPath();
-    ctx.ellipse(p.x + k * 0.6 * p.s, p.y + 0.02 * p.s, 0.66 * p.s, 0.1 * p.s, k * 0.05, 0, TAU);
+    ctx.ellipse(p.x + side * p.s, p.y + 0.02 * p.s, long * p.s, thick * p.s, turn, 0, TAU);
     ctx.fill();
   }
 }
@@ -314,7 +345,7 @@ function drawTrail(ctx, trail, zoom) {
   const pts = trail.map(project);
   for (let i = 1; i < pts.length; i += 1) {
     const k = 1 - i / pts.length;
-    ctx.strokeStyle = `rgb(255 236 226 / ${0.5 * k * k})`;
+    ctx.strokeStyle = `rgb(${light.trail} / ${0.5 * k * k})`;
     ctx.lineCap = 'round';
     ctx.lineWidth = ballRadius(pts[i].s, zoom) * 1.7 * k;
     ctx.beginPath();
@@ -328,7 +359,7 @@ function drawTracer(ctx, { points, fade }, zoom) {
   const pts = points.map(project);
   ctx.lineCap = 'round';
   for (let i = 1; i < pts.length; i += 1) {
-    ctx.strokeStyle = `rgb(255 244 236 / ${fade * (0.1 + 0.42 * (i / pts.length) ** 1.5)})`;
+    ctx.strokeStyle = `rgb(${light.tracer} / ${fade * (0.1 + 0.42 * (i / pts.length) ** 1.5)})`;
     ctx.lineWidth = 1.1 / zoom;
     ctx.beginPath();
     ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
@@ -343,7 +374,7 @@ function drawCrossing(ctx, { phi, t }) {
   const spread = 0.03 + 0.2 * (1 - (1 - k) ** 3);
   const alpha = clamp(1.6 - t);
   for (const [width, a] of [[11, 0.16], [6, 0.3], [2.6, 1]]) {
-    ctx.strokeStyle = `rgb(255 214 120 / ${a * alpha})`;
+    ctx.strokeStyle = `rgb(${light.crossing} / ${a * alpha})`;
     ctx.lineWidth = width;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -364,8 +395,8 @@ function drawBall(ctx, { at, spin = 0, fade = 1 }, zoom) {
   ctx.beginPath();
   ctx.arc(p.x, p.y, r, 0, TAU);
   ctx.fill();
-  if (r < 3.4) { // a pale rim keeps it readable against a red kit or the crowd
-    ctx.strokeStyle = 'rgb(255 240 232 / .6)';
+  if (r < 3.4) { // a rim keeps it readable against a red kit or the crowd
+    ctx.strokeStyle = light.glint;
     ctx.lineWidth = 0.5;
     ctx.stroke();
   } else { // seam
@@ -388,15 +419,15 @@ function drawBall(ctx, { at, spin = 0, fade = 1 }, zoom) {
 
 const FANS = 190;
 const SHADES = 4;
-let stand = { key: null };
+let stand = {};
 
 /** Where the cheering fans sit, worked out once per cheer and grouped by colour. */
 function fansFor(at, colour) {
   const key = `${at} ${colour}`;
-  if (stand.key === key) return stand.groups;
+  if (stand.key === key && stand.light === light) return stand.groups;
   const groups = Array.from({ length: SHADES * 2 }, (_, g) => {
-    const shade = 0.32 + 0.1 * (g % SHADES);
-    return { shirt: blend(g < SHADES ? colour : '#c3ced9', '#101c2c', shade), skin: blend('#a8734d', '#101c2c', shade), fans: [] };
+    const shade = light.cheerDim + 0.1 * (g % SHADES);
+    return { shirt: blend(g < SHADES ? colour : light.neutral, light.stand, shade), skin: blend(light.cheerSkin, light.stand, shade), fans: [] };
   });
   for (let i = 0; i < FANS; i += 1) {
     const tier = i % 2;
@@ -404,7 +435,7 @@ function fansFor(at, colour) {
     const { x, y, s } = project(seat(tier, Math.floor(noise(i + 40) * TIERS[tier].rows), phi));
     groups[Math.floor(noise(i + 60) * SHADES) + (i % 3 ? 0 : SHADES)].fans.push({ x, y, s, pace: 7 + 4 * noise(i + 5), beat: noise(i + 9) * TAU });
   }
-  stand = { key, groups };
+  stand = { key, light, groups };
   return groups;
 }
 
@@ -460,7 +491,8 @@ function drawDust(ctx, { at, t, power = 1 }) {
 }
 
 /** Draw one frame of a scene. `width` is the canvas width in device pixels. */
-export function paintFrame(ctx, ground, frame, { width, colours, time }) {
+export function paintFrame(ctx, ground, frame, { width, colours, time, lit = LIGHTS.dark }) {
+  light = lit;
   const scale = width / W;
   const { cam } = frame;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -493,10 +525,10 @@ export function paintFrame(ctx, ground, frame, { width, colours, time }) {
   // Settle the edges so the words on top stay readable.
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const v = ctx.createLinearGradient(0, 0, 0, H);
-  v.addColorStop(0, 'rgb(12 21 34 / .4)');
-  v.addColorStop(0.3, 'rgb(12 21 34 / 0)');
-  v.addColorStop(0.78, 'rgb(12 21 34 / 0)');
-  v.addColorStop(1, 'rgb(12 21 34 / .5)');
+  v.addColorStop(0, light.edge[0]);
+  v.addColorStop(0.3, light.edge[1]);
+  v.addColorStop(0.78, light.edge[1]);
+  v.addColorStop(1, light.edge[2]);
   ctx.fillStyle = v;
   ctx.fillRect(0, 0, W, H);
 }
