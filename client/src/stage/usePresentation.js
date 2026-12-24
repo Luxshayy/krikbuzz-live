@@ -9,11 +9,12 @@ const write = (key, value) => { try { localStorage.setItem(key, value); } catch 
  * The match as the stage is telling it. Until a ball's result is clear on the
  * stage, `match` and `balls` stop at the ball before. The live data in `m` is
  * never touched, and everything that acts on the match (predictions) uses that.
+ * `options` lets another kind of match bring its own scenes and words.
  */
-export function usePresentation(m) {
+export function usePresentation(m, options) {
   const [sound, setSound] = useState(() => read('krikbuzz.sound') === 'on');
   const [calm, setCalm] = useState(() => (read('krikbuzz.motion') ? read('krikbuzz.motion') === 'off' : matchMedia('(prefers-reduced-motion: reduce)').matches));
-  const [controller] = useState(() => new StageController());
+  const [controller] = useState(() => new StageController(options));
   const view = useSyncExternalStore(controller.subscribe, controller.snapshot);
   const last = m.balls.at(-1);
   const seq = last?.seq ?? 0;

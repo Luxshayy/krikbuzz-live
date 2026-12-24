@@ -1,4 +1,4 @@
-import { buildScene, callFor } from './scene.js';
+import { buildScene, callFor as wordsOf } from './scene.js';
 
 /**
  * Decides what the stage shows and which ball the page may reveal.
@@ -8,8 +8,8 @@ import { buildScene, callFor } from './scene.js';
  * never build a backlog; the older balls go straight to the page.
  */
 export class StageController {
-  constructor({ now = () => performance.now(), setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = (id) => clearTimeout(id), build = buildScene, sound = () => {} } = {}) {
-    Object.assign(this, { now, setTimer, clearTimer, build, sound });
+  constructor({ now = () => performance.now(), setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = (id) => clearTimeout(id), build = buildScene, callFor = wordsOf, sound = () => {} } = {}) {
+    Object.assign(this, { now, setTimer, clearTimer, build, callFor, sound });
     this.view = { shown: 0, playing: false, call: null, notes: [], still: false, replay: false, cuts: 0 };
     this.listeners = new Set();
     this.scene = null;
@@ -95,7 +95,7 @@ export class StageController {
   }
 
   #still(ball) {
-    this.#set({ ...IDLE, shown: Math.max(this.view.shown, ball.seq), still: true, call: callFor(ball), cuts: this.view.cuts + 1 });
+    this.#set({ ...IDLE, shown: Math.max(this.view.shown, ball.seq), still: true, call: this.callFor(ball), cuts: this.view.cuts + 1 });
     try {
       const scene = this.build(ball);
       this.stillFrame = scene.frame(Math.min(scene.duration, scene.reveal + 0.35));

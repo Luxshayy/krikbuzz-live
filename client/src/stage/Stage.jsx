@@ -55,7 +55,7 @@ function useStage(canvasRef, controller, { bat, field }) {
           dissolve(view.still ? -Infinity : now);
         }
         const still = controller.still;
-        const next = shot ?? idleFrame(still ? 0 : now / 1000);
+        const next = shot ?? (controller.idle ?? idleFrame)(still ? 0 : now / 1000);
         next.people.forEach((p) => { p.colours = kits[p.team]; });
         paintFrame(ctx, ground, next, { width: canvas.width, colours: worn, time: now / 1000, lit });
         const k = (now - cutAt) / DISSOLVE;
@@ -151,7 +151,7 @@ export function Stage({ match, balls, p }) {
         )}
       </div>
       <div className="stage-bar">
-        {now && <p aria-hidden="true"><b className="num">{now.label}</b><span className="who">{surname(now.bowler.name)} to {surname(now.batter.name)}</span>{known && <span className={`result ${result(now).kind}`}>{result(now).text}</span>}</p>}
+        {now && <p aria-hidden="true"><b className="num">{now.label}</b><span className="who">{now.bowler.name ? <>{surname(now.bowler.name)} to {surname(now.batter.name)}</> : now.batter.name}</span>{known && <span className={`result ${result(now).kind}`}>{result(now).text}</span>}</p>}
         <div className="stage-tools" role="group" aria-label="Animation">
           {view.playing
             ? <IconButton icon="skip" label="Skip this animation" tip="Skip" onClick={() => controller.skip()} />
