@@ -4,6 +4,8 @@ A live cricket match centre: ball-by-ball scores, over predictions, fan chat and
 
 A built-in simulator keeps two matches running forever: `feature`, on the home page, at a ball every 10 seconds so there is time to watch, and `demo`, a ball every 2.25 seconds.
 
+People can also set up their own friendly matches, public or private, and score them ball by ball on a phone. They get full scorecards, wagon wheels and the same animations.
+
 ## Run it
 
 Needs Node 22 or newer. Nothing else: without `MONGODB_URI`, a real MongoDB is downloaded once (about 600 MB) and kept in `.data/`.
@@ -38,6 +40,8 @@ npm run ai:eval                                 # real AI requests; needs GEMINI
 | `server/src/realtime` | WebSocket hub, replay, Redis bridge |
 | `server/src/simulator` | Match runner and takeover after a crash |
 | `server/src/modules/ai` | Provider, commentary, ask, moderation, summaries, grounding checks |
+| `shared/community` | Friendly matches: the scoring engine, wagon wheel and wording, used by server and browser |
+| `server/src/community`, `client/src/community` | Friendly matches: people, permissions and live updates; pages, scoring pad and offline queue |
 | `client/src/hooks/useMatch.js` | Snapshot, live feed, reconnect, offline copy |
 | `client/src/stage` | The match animations: scenes, painting, playback, sound |
 | `client/src/styles` | The design system. Every colour is in `tokens.css` |
@@ -48,6 +52,7 @@ npm run ai:eval                                 # real AI requests; needs GEMINI
 - [Architecture](docs/architecture.md): data model, ball pipeline, scaling, AI safety, walkthrough answers
 - [Interface](docs/design.md): the audit, the design system and its rules
 - [Match animations](docs/animation.md): how a stored ball becomes a scene
+- [Community matches: how scoring works](docs/community-scoring.md), and [the plan](docs/community-plan.md)
 - [API and WebSocket protocol](docs/api.md)
 - [Deployment checklist](docs/deployment.md)
 - [What is verified, and what is not](docs/verification.md)

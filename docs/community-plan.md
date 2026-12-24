@@ -16,7 +16,7 @@ A correction is one more event. It names the old one and what replaces it. Nothi
 | `shared/community/engine.js` | `effective(events)`, `build(setup, events)`; throws `RuleError` naming the event that is impossible |
 | `shared/community/wheel.js` | Angle to sector, angle to a point on the picture, totals |
 | `shared/community/words.js` | A line of commentary and a dismissal in words, from what was recorded |
-| `server/src/community/` | `models`, `service`, `access`, `routes`, `live`, `ask`, `commentary`, `names`, `index` |
+| `server/src/community/` | `models`, `schema`, `service` (with the permissions), `routes`, `live`, `ask`, `commentary`, `names`, `index` |
 | `client/src/community/` | Pages, pad, sheets, wheel, offline queue, animation adapter, one stylesheet |
 
 | Existing file | Added | Why the main matches are safe |

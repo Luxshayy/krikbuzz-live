@@ -45,6 +45,7 @@ The default model is `gemini-3.5-flash-lite`, listed as stable with no shutdown 
 | Variable | Value |
 |---|---|
 | `MONGODB_URI` | From step 1 |
+| `COMMUNITY_MONGODB_URI` | Optional: a second free cluster, for friendly matches. `render.yaml` does not ask for it, so add it by hand. Without it they are off and nothing else changes |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The admin login, at least 8 characters. Not your own password from anywhere else |
 | `GEMINI_API_KEY` | From step 2 |
 

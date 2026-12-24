@@ -309,3 +309,7 @@ body:has(.pad) :is(.top, .foot) { display: none; }
 }
 @media (max-width: 64.98rem) { .wide-only { display: none; } }
 @media (min-width: 65rem) { .friendly-beside { max-height: calc(100dvh - 5rem); overflow-y: auto; } .friendly-beside .stats :is(th, td):not(:first-child) { width: 2.1rem; padding-inline: .125rem; } .friendly-beside .stats :is(th, td):last-child:not(:first-child) { width: 3.1rem; } }
+.over-long > :is(b, .muted) { flex: none; white-space: nowrap; }
+.over-long > .num { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+/* Moving by keyboard, nothing stops behind the bar at the bottom. */
+.setup-step :is(input, button, textarea, select, summary, a) { scroll-margin-bottom: 6rem; }

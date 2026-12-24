@@ -106,6 +106,16 @@ The stage only presents. The server never waits for it, and it can't change the 
 
 More in [animation.md](animation.md).
 
+## Community matches
+
+Friendly matches are a second system beside the first. They have their own database, event channel, live address (`/ws/community`), rules engine and pages, all in folders called `community`. They share sign-in, the rate limiter and the animation stage. If their database is missing or down, only they are off.
+
+A match is a set-up and a numbered list of events. One pure function turns that into the score, on the server and in the browser. A correction is one more event. More in [community-scoring.md](community-scoring.md).
+
+The phone keeps its own queue, so scoring goes on without signal. The server checks permission, order and the rules, saves, then tells viewers.
+
+AI lines use a provider object of their own: 2 requests a minute and 150 a day for all friendly matches, and none while the main matches' AI is paused. The AI is never given a typed word. It writes `[batter]`, and names go in when the line is shown.
+
 ## Security
 
 Passwords use bcrypt. The token holds only the user id; role and status are read from the database on each request, so a demotion applies at once. All input is validated with zod. Push endpoints are limited to real browser push hosts. Chat and questions go to the AI as quoted data, and its output can only pick from fixed options.

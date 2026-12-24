@@ -46,7 +46,7 @@ export function Balls({ balls, onChange, filter = true, latest = balls.at(-1)?.s
       {!overs.length && <Notice title="Nothing here yet">{show === 'all' ? 'Each ball shows up here as it is scored.' : 'The next boundary or wicket will show up here.'}</Notice>}
       {overs.map((o) => (
         <div className="over" key={o.key}>
-          {show === 'all' && <p className="over-head"><b>Over {o.over}</b><span className="muted">{plural(Math.max(...o.balls.map((b) => b.overRuns)), 'run')}</span><span className="num">{o.team} {o.end.runs}/{o.end.wickets}</span></p>}
+          {show === 'all' && <p className="over-head over-long"><b>Over {o.over}</b><span className="muted">{plural(Math.max(...o.balls.map((b) => b.overRuns)), 'run')}</span><span className="num">{o.team} {o.end.runs}/{o.end.wickets}</span></p>}
           <ol className="feed">{o.balls.map((b) => <Row key={b.seq} b={b} fresh={b.seq === latest} onChange={onChange} />)}</ol>
         </div>
       ))}

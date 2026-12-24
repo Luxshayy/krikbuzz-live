@@ -1,6 +1,6 @@
 # What is verified, and what is not
 
-Last checked 25 December 2026, on one Windows laptop with a local MongoDB 7. All 279 tests pass there.
+Last checked 25 December 2026, on one Windows laptop with a local MongoDB 7. All 425 tests pass there: 348 unit and 77 against the running app.
 The version before the interface polish, `1a8f93b` with 247 tests, also passed on GitHub's Linux runner.
 
 ## Tested against the real app and a real MongoDB
@@ -42,6 +42,26 @@ Checked in Microsoft Edge, headless, on the production build with a throwaway da
 | Download, gzipped, as the build reports it | JavaScript 124 KB, styles 10 KB. Insights and match control load only when opened, 2 to 3 KB each |
 
 With a real Gemini key, 118 of the last 120 commentary lines on the page were labelled as written by the AI.
+
+## Community matches (25 December 2026)
+
+Checked in Microsoft Edge, headless, on the production build with a throwaway database.
+
+| Check | Result |
+|---|---|
+| Scoring rules | Every rule in [community-scoring.md](community-scoring.md) is a named test. Random matches must add up after every ball, and a corrected ball must give the same match as scoring it right the first time |
+| Permissions | The routes and the live connection, tried as creator, scorer, removed scorer, player, viewer and outsider: `community.test.js` |
+| Scoring by thumb at 360 × 640 | Both innings with runs, every extra, wickets, run out, retirement, penalties, undo and a corrected old ball |
+| No signal | Scored offline, closed and reopened the page offline, then every ball was sent in order |
+| A stranger, from the home page to the result | Lost the signal halfway, came back to the right score |
+| Every community page at 15 widths, 320 to 2560 px, with very long names | Nothing sticks out or is cut off, and no control is covered or too small. Half the pages were swept in light, half in dark |
+| Keyboard | Runs, direction, wicket, extras and undo without a mouse. A quick double tap counts once |
+| Reduced motion | Nothing animates |
+| Five matches scored at once, 50 viewers, 40 s | 205 balls, none missed. Reached viewers in 60 ms (median), 324 ms at worst |
+| The main matches during that load | 32 of 32 contract checks, longest gap between balls 2.36 s |
+| Real Gemini | Three requests only, with made-up balls and no names. In the last, 9 of 10 lines were usable |
+
+Not tested: real phones, Safari, Firefox, a real screen reader, or a hosted server.
 
 ## Measured on one machine
 
