@@ -1,0 +1,105 @@
+/*
+ * One ground, two lights. Every colour is written once, as light-dark(day, night):
+ * a day match, and the same match under lights. This is the only stylesheet that
+ * names a raw colour. server/tests/unit/design.test.js checks that, and the contrast.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces, back to front */
+  --bg: light-dark(#edf1f3, #0b131b);
+  --bg-2: light-dark(#e3e9eb, #101821);
+  --surface: light-dark(#fbfdfd, #141d27);
+  --elevated: light-dark(#ffffff, #1b2531);
+  --fill: light-dark(#e1e7ea, #202b38);
+  --fill-2: light-dark(#d2dbdf, #2a3745);
+
+  /* Text and lines */
+  --text: light-dark(#141f2b, #f3f6f8);
+  --text-2: light-dark(#414f5c, #bec9d3);
+  --text-3: light-dark(#52616e, #9eabb8);
+  --field: light-dark(#ffffff, #0b131b);
+  --track: light-dark(#e1e7ea, #101821);
+  --thumb: light-dark(#ffffff, #2a3745);
+
+  --divider: light-dark(#d8dee1, #26303c);
+  --border: light-dark(#7e8b95, #617284);
+
+  /* The grass: live, chosen, or the thing to press. Nothing else. */
+  --accent: light-dark(#1f6238, #c9ec4c);
+  --accent-2: light-dark(#184e2c, #d9f676);
+  --on-accent: light-dark(#ffffff, #0f1a12);
+  --accent-soft: light-dark(#dceee0, #22301c);
+
+  /* States */
+  --live: var(--accent);
+  --success: var(--accent);
+  --success-soft: var(--accent-soft);
+  --warning: light-dark(#875306, #fabd4b);
+  --warning-soft: light-dark(#fbebcb, #372813);
+  --error: light-dark(#b72427, #fe8580);
+  --error-2: light-dark(#9a1b1f, #ff9c97);
+  --on-error: light-dark(#ffffff, #1f0d0e);
+  --error-soft: light-dark(#fde6e4, #331c20);
+
+  /* What a ball did. Each one also has its own text, so colour is never the only sign. */
+  --o-run: var(--fill);
+  --o-run-ink: var(--text);
+  --o-dot-ink: var(--text-3);
+  --o-extra: var(--border);
+  --o-four: light-dark(#1d2b39, #f3f6f8);
+  --o-four-ink: light-dark(#ffffff, #0f171f);
+  --o-six: light-dark(#efb23a, #fabd4b);
+  --o-six-ink: light-dark(#141f2b, #0f171f);
+  --o-wicket: var(--error);
+  --o-wicket-ink: var(--on-error);
+
+  /* Words on the animated ground: dark on a sunlit stand, pale on a dark one */
+  --stand: light-dark(#c9d3da, #152030);
+  --turf: light-dark(#68a45f, #1d4f45);
+  --call: light-dark(#0f1a25, #f4f7fa);
+  --call-wicket: light-dark(#a3171b, #ff7a74);
+  --call-six: light-dark(#6d4100, #fabd4b);
+  --call-quiet: light-dark(#2f3e4c, #b9c6d3);
+  --halo: light-dark(rgb(250 253 255 / .85), rgb(6 12 20 / .78));
+
+  --scrim: light-dark(rgb(20 31 43 / .42), rgb(3 7 11 / .7));
+  --shadow-1: 0 1px 2px light-dark(rgb(20 31 43 / .07), rgb(0 0 0 / 0));
+  --shadow-2: 0 .25rem .75rem light-dark(rgb(20 31 43 / .1), rgb(0 0 0 / .3)), 0 1rem 2.5rem light-dark(rgb(20 31 43 / .14), rgb(0 0 0 / .4));
+
+  /* Type: one family to read, its condensed cut for numbers and names of things */
+  --font: 'Sofia Sans Variable', system-ui, sans-serif;
+  --font-score: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  --t-1: .8125rem;
+  --t-2: .9375rem;
+  --t-3: 1rem;
+  --t-4: 1.1875rem;
+  --t-5: 1.5rem;
+  --w-strong: 650;
+  --w-score: 750;
+
+  /* Space, corners, movement */
+  --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem;
+  --gutter: 1rem;
+  --page: 80rem;
+  --r-tag: .3125rem;
+  --r-control: .5rem;
+  --r-surface: .875rem;
+  --quick: .14s cubic-bezier(.2, 0, .2, 1);
+  --calm: .22s cubic-bezier(.2, .8, .3, 1);
+
+  /* The score that follows you down the match page */
+  --bar: 2.75rem;
+  --z-tabs: 10; --z-bar: 11; --z-top: 20; --z-toast: 40;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+
+/* A team's colour as the server sends it is made for a kit. On a page it is toned to
+   stand out from the surface by 3:1 or more, in either light. */
+.team {
+  --team-mark: light-dark(color-mix(in oklab, var(--team) 76%, #000000), color-mix(in oklab, var(--team) 82%, #141d27));
+}
+
+@media (min-width: 44rem) { :root { --gutter: 1.5rem; } }
+@media (min-width: 80rem) { :root { --gutter: 2rem; } }
