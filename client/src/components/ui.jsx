@@ -1,91 +1,91 @@
-import { Component, useEffect, useRef, useState } from 'react';
+import { Component, useEffect } from 'react';
 import { Link } from 'react-router';
-import { useAuth } from '../context/auth.jsx';
 import { mark } from '../utils/match.js';
+import { Icon } from './icons.jsx';
 
-export function Logo() {
-  return (
-    <svg className="logo" viewBox="0 0 40 40" aria-hidden="true">
-      <circle cx="20" cy="20" r="18" fill="var(--lime)" />
-      <path d="M13 4.500c5 9 5 22 0 31M27 4.500c-5 9-5 22 0 31" fill="none" stroke="var(--night)" strokeWidth="2.600" strokeDasharray="3.500 2.600" />
-    </svg>
-  );
+const cx = (...names) => names.filter(Boolean).join(' ');
+
+/** One main action on a screen is `primary`. `danger` is for what can't be undone. */
+export function Button({ variant = 'secondary', size, icon, busy = false, wide = false, to, className, children, ...rest }) {
+  const props = { className: cx('btn', variant, size, wide && 'wide', className), ...rest };
+  const inside = <>{busy ? <span className="spinner" aria-hidden="true" /> : icon && <Icon name={icon} />}{children}</>;
+  if (to) return <Link to={to} {...props}>{inside}</Link>;
+  return <button type="button" aria-busy={busy || undefined} {...props}>{inside}</button>;
 }
 
-export function Header() {
-  const { user, askToLogin, logout } = useAuth();
-  return (
-    <header className="top">
-      <Link to="/" className="brand"><Logo /><span>Krikbuzz Live</span></Link>
-      <nav aria-label="Account">
-        {user?.role === 'admin' && <Link to="/admin">Admin</Link>}
-        {user
-          ? <><span className="who">{user.name}</span><button type="button" className="quiet" onClick={logout}>Log out</button></>
-          : <button type="button" className="quiet" onClick={() => askToLogin()}>Log in</button>}
-      </nav>
-    </header>
-  );
+/** An icon needs words too: read out as the label, and shown as a tooltip. */
+export function IconButton({ icon, label, tip = label, className, ...rest }) {
+  return <button type="button" className={cx('icon-btn', className)} aria-label={label} data-tip={tip} {...rest}><Icon name={icon} /></button>;
 }
 
-export function LoginDialog() {
-  const { prompt, closeLogin, submit } = useAuth();
-  const ref = useRef(null);
-  const [mode, setMode] = useState('signup');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const open = prompt !== null;
-  useEffect(() => {
-    if (open) { setError(''); ref.current.showModal(); } else ref.current.close();
-  }, [open]);
+export const Tag = ({ tone, title, children }) => <span className={cx('tag', tone)} title={title}>{children}</span>;
 
-  async function onSubmit(event) {
-    event.preventDefault();
-    const body = Object.fromEntries(new FormData(event.currentTarget));
-    setBusy(true);
-    setError('');
-    try { await submit(mode, body); } catch (e) { setError(e.message); } finally { setBusy(false); }
-  }
-  const signup = mode === 'signup';
+/** Small print that says who wrote a line. Only text the AI really wrote gets it. */
+export const AiTag = ({ what = 'Written by AI from the match data' }) => <Tag tone="ai" title={what}>AI</Tag>;
+
+export function Segmented({ label, options, value, onChange, className }) {
   return (
-    <dialog ref={ref} className="login" aria-labelledby="login-title" onClose={closeLogin} onClick={(e) => e.target === ref.current && closeLogin()}>
-      <form onSubmit={onSubmit}>
-        <h2 id="login-title">{signup ? 'Create your account' : 'Log in'}</h2>
-        {prompt && <p className="muted">{prompt}</p>}
-        {signup && <label>Name<input name="name" autoComplete="nickname" maxLength={40} required /></label>}
-        <label>Email<input name="email" type="email" autoComplete="email" required /></label>
-        <label>Password<input name="password" type="password" minLength={6} maxLength={72} autoComplete={signup ? 'new-password' : 'current-password'} required /></label>
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? 'One moment…' : signup ? 'Create account' : 'Log in'}</button>
-        <button type="button" className="quiet" onClick={() => { setMode(signup ? 'login' : 'signup'); setError(''); }}>
-          {signup ? 'I already have an account' : 'Create an account instead'}
-        </button>
-        <button type="button" className="close" aria-label="Close" onClick={closeLogin}>×</button>
-      </form>
-    </dialog>
+    <div className={cx('segmented', className)} role="group" aria-label={label}>
+      {options.map(([k, text]) => <button type="button" key={k} aria-pressed={value === k} onClick={() => onChange(k)}>{text}</button>)}
+    </div>
   );
 }
 
 export function BallMark({ ball, fresh }) {
   const m = mark(ball);
-  return <span className={`ball ${m.kind}${fresh ? ' fresh' : ''}`} role="img" aria-label={m.label}>{m.text}</span>;
+  return <span className={cx('ball', m.kind, fresh && 'fresh')} role="img" aria-label={m.label}>{m.kind !== 'dot' && m.text}</span>;
 }
 
-export function Notice({ title, children, action }) {
-  return <div className="notice"><p className="notice-title">{title}</p>{children && <p>{children}</p>}{action}</div>;
+/** A number that settles digit by digit: only the digits that changed move. */
+export function Roll({ value }) {
+  const digits = [...String(value)];
+  return <span>{digits.map((d, i) => <span className="digit" key={`${digits.length - i}:${d}`}>{d}</span>)}</span>;
 }
 
-export const Skeleton = ({ lines = 4 }) => (
-  <div className="skeleton" role="status" aria-label="Loading">{Array.from({ length: lines }, (_, i) => <span key={i} />)}</div>
+export function Notice({ title, children, action, level: Title = 'p' }) {
+  return <div className="notice"><Title className="notice-title">{title}</Title>{children && <p>{children}</p>}{action}</div>;
+}
+
+/** Something went wrong here, next to what caused it. */
+export const Problem = ({ children, action }) => <p className="problem" role="alert"><Icon name="alert" size={18} /><span>{children}</span>{action}</p>;
+
+export const Skeleton = ({ lines = 4, label = 'Loading' }) => (
+  <div className="skeleton" role="status" aria-label={label}>{Array.from({ length: lines }, (_, i) => <span key={i} />)}</div>
 );
+
+/** The scoreboard's own shape while it loads, so nothing moves when the score arrives. */
+export const BoardSkeleton = () => (
+  <div className="board-box" role="status" aria-label="Loading the match">
+    <div className="board loading"><div className="board-id"><span /><span /></div><div className="scene"><div className="stage" /><div className="stage-bar" /></div><div className="board-score"><span /><span /><span /></div><div className="crease"><span /><span /></div><div className="rail" /></div>
+  </div>
+);
+
+export function Page({ className, title, children }) {
+  useTitle(title);
+  return <main id="main" tabIndex={-1} className={cx('wrap', className)}>{children}</main>;
+}
+
+/** How the page should move when someone presses something. */
+export const glide = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');
+
+function useTitle(title) {
+  useEffect(() => { if (title) document.title = title; }, [title]);
+}
 
 /** One broken section shows a message; the score above it keeps running. */
 export class Boundary extends Component {
-  state = { failed: false };
+  state = { error: null };
 
-  static getDerivedStateFromError() { return { failed: true }; }
+  static getDerivedStateFromError(error) { return { error }; }
+
+  retry = () => {
+    // A section fetched on demand can vanish after an update. A fresh page has the new one.
+    if (/import|module|chunk/i.test(this.state.error.message)) window.location.reload();
+    else this.setState({ error: null });
+  };
 
   render() {
-    if (!this.state.failed) return this.props.children;
-    return <Notice title="This section stopped working" action={<button type="button" className="primary" onClick={() => this.setState({ failed: false })}>Try again</button>}>The live score isn't affected.</Notice>;
+    if (!this.state.error) return this.props.children;
+    return <Notice title="This section stopped working" action={<Button variant="primary" onClick={this.retry}>Try again</Button>}>The live score isn&rsquo;t affected.</Notice>;
   }
 }

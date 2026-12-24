@@ -6,7 +6,7 @@ export const useAuth = () => useContext(AuthContext);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => session.get()?.user ?? null);
-  const [prompt, setPrompt] = useState(null); // why the login dialog is open, or null
+  const [prompt, setPrompt] = useState(null); // { why, mode } while the login dialog is open
 
   const save = useCallback((s) => {
     session.set(s);
@@ -14,14 +14,14 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    const expired = () => { save(null); setPrompt('Your session ended. Log in again to carry on.'); };
+    const expired = () => { save(null); setPrompt({ why: 'Your session ended. Log in again to carry on.', mode: 'login' }); };
     window.addEventListener('session-expired', expired);
     return () => window.removeEventListener('session-expired', expired);
   }, [save]);
 
   const value = useMemo(() => ({
     user, prompt,
-    askToLogin: (why = '') => setPrompt(why),
+    askToLogin: (why = '', mode = 'signup') => setPrompt({ why, mode }),
     closeLogin: () => setPrompt(null),
     logout: () => save(null),
     async submit(mode, body) {
