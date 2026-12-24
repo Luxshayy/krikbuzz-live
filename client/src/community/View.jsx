@@ -146,13 +146,13 @@ function Position({ match, state }) {
 }
 
 function Crease({ state, inn }) {
-  if (!inn) return <div className="crease" />;
+  if (!inn || inn.ended) return null;
   const bats = inn.batters.filter((b) => b.id === inn.facing || b.id === inn.other);
   const bowler = inn.bowlers.find((b) => b.id === (inn.bowler ?? inn.overs.at(-1)?.bowlers.at(-1)));
   return (
     <div className="crease">
-      <ul aria-label="Batting now">{!inn.ended && bats.map((b) => <li key={b.id}><span className="who">{nameOf(state, b.id)}{b.id === inn.facing && <span className="strike" role="img" aria-label="on strike" />}</span><span className="num"><b>{b.runs}</b> <span className="muted">({b.balls})</span></span></li>)}</ul>
-      <ul aria-label="Bowling now">{!inn.ended && bowler && <li><span className="who">{nameOf(state, bowler.id)}</span><span className="num"><b>{bowler.wickets}/{bowler.runs}</b> <span className="muted">({bowler.overs})</span></span></li>}</ul>
+      <ul aria-label="Batting now">{bats.map((b) => <li key={b.id}><span className="who">{nameOf(state, b.id)}{b.id === inn.facing && <span className="strike" role="img" aria-label="on strike" />}</span><span className="num"><b>{b.runs}</b> <span className="muted">({b.balls})</span></span></li>)}</ul>
+      <ul aria-label="Bowling now">{bowler && <li><span className="who">{nameOf(state, bowler.id)}</span><span className="num"><b>{bowler.wickets}/{bowler.runs}</b> <span className="muted">({bowler.overs})</span></span></li>}</ul>
     </div>
   );
 }

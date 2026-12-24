@@ -107,13 +107,16 @@ export function WheelPanel({ state, match, start }) {
         <Segmented label="Show" options={[['runs', 'Runs'], ['shots', 'Shots']]} value={look} onChange={setLook} className="even" />
       </div>
       <div className="wagon-body">
+        <div className="wagon-field">
+        {look === 'shots' && <p className="wagon-ends muted small"><span>{hand === 'left' ? 'Leg side' : 'Off side'}</span><span>{hand === 'left' ? 'Off side' : 'Leg side'}</span></p>}
         <svg className="wheel" viewBox="-216 -216 432 432" role="group" aria-label={`Wagon wheel for ${batter ? nameOf(state, batter) : match.teams.find((t) => t.id === inn.batting).name}. Choose a part of the field to list its shots.`} onClick={(e) => { const i = [...e.currentTarget.querySelectorAll('.w-slice')].indexOf(e.target); if (i >= 0) pick(i); }}>
           <Field hand={hand} focusable label={(i) => `${SECTORS[i]}, ${isOff(i) ? 'off' : 'leg'} side: ${plural(add(by[i]), 'run')} from ${plural(by[i].length, 'shot')}`} chosen={sector ?? undefined} onSector={pick}>
             {look === 'runs' && SECTORS.map((n, i) => <Words key={n} sector={i} hand={hand} dy={15} className="w-total">{runs === 'W' || runs === '0' ? by[i].length : add(by[i])}</Words>)}
-            {[2, 5].map((i) => <Words key={i} sector={i} hand={hand} r={0.75} dy={look === 'runs' ? 40 : 22} className="w-side">{isOff(i) ? 'Off side' : 'Leg side'}</Words>)}
+            {look === 'runs' && [2, 5].map((i) => <Words key={i} sector={i} hand={hand} r={0.75} dy={40} className="w-side">{isOff(i) ? 'Off side' : 'Leg side'}</Words>)}
             {look === 'shots' && <g aria-hidden="true">{shots.map((b) => { const [x, y] = at(b.shot.angle ?? middleOf(b.shot.sector), b.shot.distance ?? 0.6, hand); return <g key={b.seq} className={`shot ${kindOf(b)}${b.shot.exact ? '' : ' rough'}`}><line x2={x} y2={y} /><Shape kind={kindOf(b)} x={x} y={y} /></g>; })}</g>}
           </Field>
         </svg>
+        </div>
         <div className="wagon-side">
           <div className="wagon-sums">
             <p><b className="big">{sums.all}</b><span>{plural(sums.all, 'run').replace(/^\d+ /, '')} off the bat</span></p>
