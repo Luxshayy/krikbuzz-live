@@ -16,6 +16,7 @@ import { AuthProvider } from './context/auth.jsx';
 import { HomePage } from './pages/Home.jsx';
 import { MatchPage } from './pages/Match.jsx';
 
+const CommunityPages = lazy(() => import('./community/Community.jsx').then((m) => ({ default: m.CommunityPages })));
 const AdminPage = lazy(() => import('./pages/Admin.jsx').then((m) => ({ default: m.AdminPage })));
 
 /** A new page starts at the top, and the keyboard and screen reader start with it. Going back keeps its place. */
@@ -42,6 +43,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="/" element={<HomePage />} />
           <Route path="/match/:id" element={<MatchPage />} />
           <Route path="/admin" element={<Boundary><Suspense fallback={<Page className="admin" title="Match control | Krikbuzz Live"><Skeleton lines={6} /></Page>}><AdminPage /></Suspense></Boundary>} />
+          <Route path="/community/*" element={<Boundary><Suspense fallback={<Page title="Community matches | Krikbuzz Live"><Skeleton lines={6} /></Page>}><CommunityPages /></Suspense></Boundary>} />
           <Route path="*" element={<Page title="Page not found | Krikbuzz Live"><Notice level="h1" title="Nothing at this address" action={<Button variant="primary" to="/">Go to the live matches</Button>}>Check the address, or start from the home page.</Notice></Page>} />
         </Routes>
         <Footer />

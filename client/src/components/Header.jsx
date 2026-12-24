@@ -58,6 +58,7 @@ function AccountMenu({ user, logout }) {
       {() => (
         <>
           <p className="menu-who"><b>{user.name}</b><span>{user.email}</span></p>
+          <Link className="menu-item" to="/community/mine"><Icon name="bat" />Your matches</Link>
           {user.role === 'admin' && <Link className="menu-item" to="/admin"><Icon name="control" />Match control</Link>}
           <button type="button" className="menu-item" onClick={() => { logout(); toast('You’re logged out.'); }}><Icon name="leave" />Log out</button>
         </>
@@ -85,5 +86,5 @@ export function Header() {
 }
 
 export const Footer = () => (
-  <footer className="foot"><div className="wrap"><p>Both matches are simulated. The teams, players and results are made up.</p></div></footer>
+  <footer className="foot"><div className="wrap"><p>The main matches are simulated: their teams, players and results are made up. Friendly matches are scored by the people playing them.</p></div></footer>
 );

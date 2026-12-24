@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Summary } from '../components/Feed.jsx';
 import { Kit } from '../components/icons.jsx';
@@ -9,6 +9,7 @@ import { api } from '../services/api.js';
 import { Stage } from '../stage/Stage.jsx';
 import { usePresentation } from '../stage/usePresentation.js';
 
+const CommunitySection = lazy(() => import('../community/HomeSection.jsx').then((m) => ({ default: m.CommunitySection })));
 const REFRESH = 15_000;
 
 /** The match that isn't featured. A glance is enough here, so it is asked for now and then instead of over a live connection. */
@@ -73,6 +74,7 @@ export function HomePage() {
       <nav className="doors" aria-label="What you can do in the match">
         {DOORS.map(([tab, title, text]) => <Link key={tab} to={`/match/feature?tab=${tab}`}><b>{title}</b><span>{text}</span></Link>)}
       </nav>
+      <Boundary><Suspense fallback={null}><CommunitySection /></Suspense></Boundary>
     </Page>
   );
 }
