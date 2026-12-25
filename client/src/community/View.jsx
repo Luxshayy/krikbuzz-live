@@ -2,10 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { useParams, useSearchParams } from 'react-router';
 import { localRules } from '../../../shared/community/settings.js';
 import { resultText, tossText } from '../../../shared/community/words.js';
-import { Kit } from '../components/icons.jsx';
+import { Crest, Icon } from '../components/icons.jsx';
 import { Total } from '../components/Scoreboard.jsx';
 import { Tabs } from '../components/Tabs.jsx';
-import { BoardSkeleton, Boundary, Button, Notice, Page, Problem, Skeleton } from '../components/ui.jsx';
+import { BoardSkeleton, Boundary, Button, Notice, OverStrip, Page, Problem, Skeleton } from '../components/ui.jsx';
 import { useAuth } from '../context/auth.jsx';
 import { api } from '../services/api.js';
 import { Stage } from '../stage/Stage.jsx';
@@ -97,7 +97,7 @@ function Watching({ id, live, v, w }) {
             <div className="board-score">
               {inn ? (
                 <>
-                  <p className="batting"><Kit color={teamOf(match, inn.batting).color} />{teamOf(match, inn.batting).name}</p>
+                  <p className="batting"><Crest team={teamOf(match, inn.batting)} />{teamOf(match, inn.batting).name}</p>
                   <Total score={inn} />
                   <dl className="rates">
                     <div><dt>Overs</dt><dd>{inn.score.overs}</dd></div>
@@ -105,11 +105,12 @@ function Watching({ id, live, v, w }) {
                     {chase(state, ballsLeft(state))?.rate && <div><dt>Required</dt><dd>{chase(state, ballsLeft(state)).rate}</dd></div>}
                   </dl>
                 </>
-              ) : <div className="versus">{match.teams.map((t) => <p key={t.id}><Kit color={t.color} size={24} />{t.name}</p>)}</div>}
+              ) : <div className="versus">{match.teams.map((t) => <p key={t.id}><Crest team={t} size="lg" />{t.name}</p>)}</div>}
               <Position match={match} state={state} />
             </div>
             <Crease state={state} inn={inn} />
             <Rail balls={balls.filter((b) => b.innings === inn?.n)} inn={inn} />
+            {inn && <OverStrip overs={inn.overs} total={state.overs} color={teamOf(match, inn.batting).color} />}
           </div>
         </section>
         <div className="match-actions">
@@ -180,7 +181,7 @@ function Overview({ match, state, balls, go }) {
     <div className="friendly-overview">
       {first.ended && <Best state={state} match={match} inn={state.status === 'done' && state.innings[1] ? state.innings[1] : first} />}
       <section aria-label="Latest balls">
-        <div className="row-head"><h2>Latest balls</h2><Button variant="quiet" onClick={() => go('commentary')}>All commentary</Button></div>
+        <div className="row-head"><h2>Latest balls</h2><Button variant="quiet" onClick={() => go('commentary')}>All commentary<Icon name="next" /></Button></div>
         <Balls balls={balls.slice(-6)} filter={false} />
       </section>
     </div>
@@ -206,7 +207,7 @@ function Squads({ match, state }) {
   return (
     <div className="pair">{match.teams.map((t) => (
       <section key={t.id} aria-label={t.name}>
-        <h2 className="squad-name"><Kit color={t.color} />{t.name}</h2>
+        <h2 className="squad-name"><Crest team={t} />{t.name}</h2>
         <ul className="squad">{Object.values(state.people).filter((p) => p.team === t.id && !p.gone).map((p) => <li key={p.id}>{p.name}{p.keeper && <span className="muted"> keeper</span>}{p.hand === 'left' && <span className="muted"> left-handed</span>}</li>)}</ul>
       </section>
     ))}</div>
@@ -232,14 +233,15 @@ function Ask({ id }) {
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
   return (
-    <section className="ask" aria-label="Ask the match">
+    <section className="ask" aria-labelledby="ask-title">
+      <div><h2 id="ask-title">Ask the match</h2><p className="muted">Answers come only from what was scored in this match.</p></div>
       <form className="ask-form" onSubmit={(e) => { e.preventDefault(); ask(text); }}>
         <div className="ask-box"><input aria-label="Your question" placeholder="Who has the most runs?" value={text} maxLength={300} autoComplete="off" onChange={(e) => setText(e.target.value)} /></div>
         <Button type="submit" variant="primary" size="lg" busy={busy} disabled={busy}>Ask</Button>
       </form>
       <div className="ideas" role="group" aria-label="Ideas">{IDEAS.map((q) => <button type="button" className="chip" key={q} disabled={busy} onClick={() => ask(q)}>{q}</button>)}</div>
       {error && <Problem>{error}</Problem>}
-      <p className="muted small">Answers come only from what was scored in this match.</p>
+
       <ol className="answers" aria-live="polite">{thread.map((a, i) => <li key={thread.length - i} className={`answer${a.answered ? '' : ' refused'}`}><p className="question">{a.question}</p><p className="answer-text">{a.answer}</p></li>)}</ol>
     </section>
   );
@@ -256,7 +258,7 @@ function Details({ match, live, state }) {
   }
   return (
     <div className="details">
-      <dl className="facts">
+      <section aria-label="Match facts"><dl className="facts">
         <div><dt>Status</dt><dd>{{ upcoming: 'Upcoming', live: 'Live', completed: 'Completed', draft: 'Not finished' }[match.status]}</dd></div>
         {match.startsAt && <div><dt>Starts</dt><dd>{day(match.startsAt)}</dd></div>}
         <div><dt>Length</dt><dd>{plural(match.overs, 'over')} an innings, {state.size} a side</dd></div>
@@ -264,7 +266,7 @@ function Details({ match, live, state }) {
         {(match.city || match.ground) && <div><dt>Where</dt><dd>{[match.ground, match.city].filter(Boolean).join(', ')}</dd></div>}
         <div><dt>Who can watch</dt><dd>{match.visibility === 'public' ? 'Anyone' : 'Only people invited'}</dd></div>
       </dl>
-      {match.description && <p>{match.description}</p>}
+      {match.description && <p className="about">{match.description}</p>}</section>
       <section aria-label="Rules"><h2>Rules</h2>{rules.length ? <><p className="muted">The Laws of Cricket, with these local rules:</p><ul className="rules">{rules.map((r) => <li key={r}>{r}</li>)}</ul></> : <p className="muted">The Laws of Cricket, with no local rules.</p>}</section>
       <Squads match={match} state={state} />
       {match.you.owner && <Suspense fallback={<Skeleton lines={3} />}><People match={match} onMatch={(m) => live.setMatch(m)} /></Suspense>}

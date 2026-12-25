@@ -74,17 +74,25 @@ export function Header() {
       <a className="skip" href="#main">Skip to content</a>
       <div className="wrap">
         <Link to="/" className="brand"><Logo /><span>Krikbuzz Live</span></Link>
-        <nav aria-label="Main">
+        <nav className="places" aria-label="Main">
           <NavLink className="nav-link" to="/" end>Matches</NavLink>
+          <NavLink className="nav-link" to="/community">Community</NavLink>
           {user?.role === 'admin' && <NavLink className="nav-link" to="/admin">Match control</NavLink>}
+        </nav>
+        <div className="tools">
           <ThemeMenu />
           {user ? <AccountMenu user={user} logout={logout} /> : <Button size="sm" onClick={() => askToLogin('', 'login')}>Log in</Button>}
-        </nav>
+        </div>
       </div>
     </header>
   );
 }
 
 export const Footer = () => (
-  <footer className="foot"><div className="wrap"><p>The main matches are simulated: their teams, players and results are made up. Friendly matches are scored by the people playing them.</p></div></footer>
+  <footer className="foot">
+    <div className="wrap">
+      <p>The main matches are simulated: their teams, players and results are made up. Friendly matches are scored by the people playing them.</p>
+      <nav className="foot-links" aria-label="Footer"><Link to="/">Matches</Link><Link to="/community">Community</Link></nav>
+    </div>
+  </footer>
 );

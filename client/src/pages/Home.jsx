@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Summary } from '../components/Feed.jsx';
-import { Kit } from '../components/icons.jsx';
+import { Crest, Icon } from '../components/icons.jsx';
 import { Equation, Scoreboard } from '../components/Scoreboard.jsx';
 import { BoardSkeleton, Boundary, Button, Notice, Page, Tag } from '../components/ui.jsx';
 import { useMatch } from '../hooks/useMatch.js';
@@ -28,6 +28,7 @@ function useOtherMatch(featured) {
 
 function OtherMatch({ match }) {
   const { score, teams } = match;
+  const team = teams.find((t) => t.id === score.teamId);
   return (
     <section className="other" aria-labelledby="other-title">
       <h2 id="other-title">Also live</h2>
@@ -35,7 +36,7 @@ function OtherMatch({ match }) {
         <div className="match-card-head"><h3><Link to={`/match/${match.id}`}>{match.title}</Link></h3><Tag tone="live"><span className="lamp" aria-hidden="true" />Live</Tag></div>
         <p className="muted small">{match.format}, {match.venue}</p>
         <p className="match-card-score">
-          <span><Kit color={teams.find((t) => t.id === score.teamId).color} />{score.team}</span>
+          <span><Crest team={team} />{score.team}</span>
           <span className="num"><b>{score.runs}/{score.wickets}</b> <span className="muted">{score.overs} overs</span></span>
         </p>
         <Equation match={match} />
@@ -46,9 +47,9 @@ function OtherMatch({ match }) {
 }
 
 const DOORS = [
-  ['predict', 'Call the next over', 'Pick how many runs it goes for. 10 points for the right range, 3 for the one beside it.'],
-  ['ask', 'Ask the match', 'Top scorer, best over, last wicket: ask in your own words and get the figures.'],
-  ['scorecard', 'Read the scorecard', 'Every batter, bowler and stand. It stays on your device, so it opens without a signal.'],
+  ['predict', 'target', 'Call the next over', 'Pick how many runs it goes for. 10 points for the right range, 3 for the one beside it.'],
+  ['ask', 'ask', 'Ask the match', 'Top scorer, best over, last wicket: ask in your own words and get the figures.'],
+  ['scorecard', 'book', 'Read the scorecard', 'Every batter, bowler and stand. It stays on your device, so it opens without a signal.'],
 ];
 
 export function HomePage() {
@@ -59,7 +60,7 @@ export function HomePage() {
   return (
     <Page className="home" title="Krikbuzz Live: cricket, ball by ball">
       <div className="hero">
-        <h1>Every ball. Every moment. Every fan.</h1>
+        <h1><span>Every ball.</span> <span>Every moment.</span> <span>Every fan.</span></h1>
         <p>Watch it live, call the next over, and talk about it with everyone watching.</p>
       </div>
       {m.match ? (
@@ -68,12 +69,15 @@ export function HomePage() {
         </Scoreboard>
       ) : m.error ? <Notice title="The live match didn’t load" action={<Button variant="primary" onClick={m.retry}>Try again</Button>}>{m.error.message}</Notice> : <BoardSkeleton />}
       <div className="home-more">
-        {other && <OtherMatch match={other} />}
-        <Summary summary={lastResult} title="Last result" />
+        <div className="home-col">
+          {other && <OtherMatch match={other} />}
+          <Summary summary={lastResult} title="Last result" />
+        </div>
+        <nav className="doors" aria-labelledby="doors-title">
+          <h2 id="doors-title">In the match</h2>
+          {DOORS.map(([tab, icon, title, text]) => <Link key={tab} to={`/match/feature?tab=${tab}`}><Icon name={icon} size={24} /><b>{title}</b><Icon name="next" /><span>{text}</span></Link>)}
+        </nav>
       </div>
-      <nav className="doors" aria-label="What you can do in the match">
-        {DOORS.map(([tab, title, text]) => <Link key={tab} to={`/match/feature?tab=${tab}`}><b>{title}</b><span>{text}</span></Link>)}
-      </nav>
       <Boundary><Suspense fallback={null}><CommunitySection /></Suspense></Boundary>
     </Page>
   );

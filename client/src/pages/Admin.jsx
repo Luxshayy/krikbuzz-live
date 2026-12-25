@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { ConfirmDialog, Field } from '../components/Dialogs.jsx';
-import { Kit } from '../components/icons.jsx';
+import { Crest } from '../components/icons.jsx';
 import { toast } from '../components/Toasts.jsx';
-import { Button, Notice, Page, Problem, Skeleton, Tag } from '../components/ui.jsx';
+import { Button, Notice, Page, PageHead, Problem, Skeleton, Tag } from '../components/ui.jsx';
 import { useAuth } from '../context/auth.jsx';
 import { api } from '../services/api.js';
 import { plural } from '../utils/match.js';
@@ -29,7 +29,7 @@ function Matches({ matches }) {
         {matches.map((m) => (
           <li key={m.id}>
             <div><Link to={`/match/${m.id}`}><b>{m.title}</b></Link><p className="muted small">{MATCHES.find(([k]) => k === m.id)?.[1] ?? m.id}, {m.innings === 1 ? 'first innings' : 'the chase'}, ball {m.seq.toLocaleString()} stored</p></div>
-            <p className="num"><Kit color={m.teams.find((t) => t.id === m.score.teamId).color} size={16} />{m.score.short} <b>{m.score.runs}/{m.score.wickets}</b> <span className="muted">({m.score.overs})</span></p>
+            <p className="num"><Crest team={m.teams.find((t) => t.id === m.score.teamId)} /><b>{m.score.runs}/{m.score.wickets}</b><span className="muted small">{m.score.overs} overs</span></p>
           </li>
         ))}
       </ul>
@@ -127,7 +127,7 @@ export function AdminPage() {
   }
   return (
     <Page className="admin" title="Match control | Krikbuzz Live">
-      <h1>Match control</h1>
+      <PageHead title="Match control" note="Watch over the main matches, and bowl a ball when you need one."><Button icon="flag" to="/community/reports">Reported matches</Button></PageHead>
       {error && <Problem>{data ? `${error} These figures may be out of date.` : error}</Problem>}
       <div className="admin-grid">
         <div className="admin-main">{data ? <><Matches matches={data.matches} /><System s={data.status} /></> : !error && <Skeleton lines={7} label="Loading status" />}</div>

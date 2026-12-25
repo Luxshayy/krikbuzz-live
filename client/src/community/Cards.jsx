@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { howOut } from '../../../shared/community/words.js';
-import { Kit } from '../components/icons.jsx';
+import { Crest } from '../components/icons.jsx';
 import { nameOf, plural, rate, teamOf } from './model.js';
 
 const EXTRAS = [['wides', 'wide'], ['noBalls', 'no-ball'], ['byes', 'bye'], ['legByes', 'leg bye'], ['penalties', 'penalty run']];
@@ -110,7 +110,7 @@ export function Cards({ state, match, more = true }) {
           const i = state.innings[n - 1];
           if (!i) return <p key={n} className="muted small">{teamOf(match, state.innings[0].bowling).name} bat next</p>;
           const t = teamOf(match, i.batting);
-          return <button type="button" key={n} aria-pressed={i === inn} onClick={() => setPicked(n)}><span><Kit color={t.color} size={16} />{t.name}</span><span className="num"><b>{i.runs}/{i.wickets}</b> <span className="muted">({i.score.overs})</span></span></button>;
+          return <button type="button" key={n} aria-pressed={i === inn} onClick={() => setPicked(n)}><Crest team={t} /><span>{t.name}</span><span className="num"><b>{i.runs}/{i.wickets}</b> <span className="muted">({i.score.overs})</span></span></button>;
         })}
       </div>
       <Batting inn={inn} state={state} />

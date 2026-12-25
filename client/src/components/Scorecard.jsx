@@ -1,6 +1,6 @@
 import { Fragment, memo, useState } from 'react';
 import { currentStand, overs, plural } from '../utils/match.js';
-import { Kit } from './icons.jsx';
+import { Crest } from './icons.jsx';
 
 const rate = (r, b) => (b ? ((r * 100) / b).toFixed(0) : '0');
 const SR = <abbr title="Strike rate: runs per 100 balls">SR</abbr>;
@@ -71,7 +71,7 @@ function Stands({ card, color }) {
 export const Scorecard = memo(function Scorecard({ scorecard, teams, innings }) {
   const [picked, setPicked] = useState(null);
   const card = scorecard.find((c) => c.number === (picked ?? innings)) ?? scorecard.at(-1);
-  const color = (c) => teams.find((t) => t.id === c.teamId).color;
+  const side = (c) => teams.find((t) => t.id === c.teamId);
   return (
     <section className="scorecard" aria-label="Scorecard">
       <h2 className="sr">Scorecard</h2>
@@ -81,7 +81,7 @@ export const Scorecard = memo(function Scorecard({ scorecard, teams, innings }) 
           if (!c) return <p key={n} className="muted small">{teams.find((t) => t.id !== scorecard[0].teamId).name} bat next</p>;
           return (
             <button type="button" key={n} aria-pressed={n === card.number} onClick={() => setPicked(n)}>
-              <span><Kit color={color(c)} size={16} />{c.team}</span><span className="num"><b>{c.runs}/{c.wickets}</b> <span className="muted">({overs(c.legalBalls)})</span></span>
+              <Crest team={side(c)} /><span>{c.team}</span><span className="num"><b>{c.runs}/{c.wickets}</b> <span className="muted">({overs(c.legalBalls)})</span></span>
             </button>
           );
         })}
@@ -91,7 +91,7 @@ export const Scorecard = memo(function Scorecard({ scorecard, teams, innings }) 
       <Bowling card={card} />
       <div className="pair">
         {card.fallOfWickets.length > 0 && <Falls card={card} />}
-        <Stands card={card} color={color(card)} />
+        <Stands card={card} color={side(card).color} />
       </div>
     </section>
   );

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { fromPoint, isOff, middleOf, SECTORS, sectorOf, shotsOf, toPoint, totals } from '../../../shared/community/wheel.js';
 import { Segmented } from '../components/ui.jsx';
 import { nameOf, plural } from './model.js';
@@ -9,6 +9,19 @@ const at = (angle, r, hand) => toPoint(angle, r * R, hand).map((n) => Math.round
 function slice(sector, hand) {
   const [a, b] = [at(middleOf(sector) - 22.5, 1, hand), at(middleOf(sector) + 22.5, 1, hand)];
   return `M0 0L${a}A${R} ${R} 0 0 ${hand === 'left' ? 0 : 1} ${b}Z`;
+}
+
+/** The ground from above: grass mown in bands, the inner ring and the rope. Only a picture. */
+function Ground() {
+  const id = useId();
+  return (
+    <g className="w-ground" aria-hidden="true">
+      <clipPath id={id}><circle r={R} /></clipPath>
+      <circle r={R} className="w-field" />
+      <g className="w-mown" clipPath={`url(#${id})`}>{[-3, -1, 1, 3].map((n) => <rect key={n} x={n * 53 - 26.5} y={-R} width="53" height={R * 2} />)}</g>
+      <circle r={R * 0.46} className="w-ring" />
+    </g>
+  );
 }
 
 /** The field: eight equal parts, the batter in the middle, straight past the bowler at the bottom. */
@@ -24,13 +37,13 @@ function Field({ hand, chosen, children, onSector, focusable, label }) {
   }
   return (
     <>
-      <circle r={R} className="w-field" />
+      <Ground />
       {SECTORS.map((name, i) => (
         <path key={name} d={slice(i, hand)} className="w-slice" data-on={chosen === i || undefined}
           {...(focusable && { ref: (el) => { refs.current[i] = el; }, role: 'button', tabIndex: i === at_ ? 0 : -1, 'aria-label': label(i), 'aria-pressed': chosen === undefined ? undefined : chosen === i, onKeyDown: (e) => onKey(e, i) })} />
       ))}
-      <g className="w-lines" aria-hidden="true">{[0, 45, 90, 135].map((a) => { const [[x1, y1], [x2, y2]] = [at(a, 1, hand), at(a + 180, 1, hand)]; return <line key={a} x1={x1} y1={y1} x2={x2} y2={y2} />; })}</g>
-      <g className="w-pitch" aria-hidden="true"><ellipse cy="22" rx="41" ry="75" /><path className="w-turf" d="M-20-22H20V82H-20z" /><path className="w-crease" d="M-20 0H20M-13-22V0M13-22V0M-13-13H13" /></g>
+      <g className="w-lines" aria-hidden="true">{[0, 45, 90, 135].map((a) => { const [[x1, y1], [x2, y2]] = [at(a, 1, hand), at(a + 180, 1, hand)]; return <line key={a} x1={x1} y1={y1} x2={x2} y2={y2} />; })}<circle r={R - 5} className="w-rope" /></g>
+      <g className="w-pitch" aria-hidden="true"><path className="w-turf" d="M-20-22H20V82H-20z" /><path className="w-crease" d="M-20 0H20M-13-22V0M13-22V0M-13-13H13" /></g>
       {children}
     </>
   );
@@ -123,8 +136,7 @@ export function WheelPanel({ state, match, start }) {
             <p><b className="disc four">{sums.fours}</b><span>in fours</span></p>
             <p><b className="disc six">{sums.sixes}</b><span>in sixes</span></p>
           </div>
-          <p className="muted small">{sums.known} of {sums.all} runs have a direction. Extras aren’t included.</p>
-          <p className="muted small">{batter ? `Shown for ${nameOf(state, batter)}, who bats ${hand}-handed.` : 'Shown as for a right-hander. A left-hander’s off side is counted as off side.'} The bowler’s end is at the bottom.</p>
+          <p className="muted small">{sums.known} of {sums.all} runs have a direction. Extras aren’t included. {batter ? `Shown for ${nameOf(state, batter)}, who bats ${hand}-handed.` : 'Shown as for a right-hander. A left-hander’s off side is counted as off side.'} The bowler’s end is at the bottom.</p>
           {look === 'shots' && (
             <>
               <ul className="wagon-key" aria-label="What the marks mean">{KEY.map(([k, t]) => <li key={k}><svg viewBox="-17 -17 34 34" aria-hidden="true"><Shape kind={k} /></svg>{t}</li>)}</ul>

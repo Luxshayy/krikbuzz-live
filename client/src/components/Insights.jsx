@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../services/api.js';
 import { plural } from '../utils/match.js';
-import { Kit } from './icons.jsx';
+import { Crest } from './icons.jsx';
 import { Button, Notice, Skeleton } from './ui.jsx';
 
 const H = 190;
@@ -9,7 +9,8 @@ const LEFT = 26;
 const FOOT = 24;
 
 /** Runs per over. One chart per innings on a shared scale, so the two compare directly. Drawn at its real size, so the numbers stay readable on a phone. */
-function OverChart({ card, color, max, total }) {
+function OverChart({ card, team, max, total }) {
+  const { color } = team;
   const box = useRef(null);
   const [W, setW] = useState(0);
   const [hover, setHover] = useState(null);
@@ -25,7 +26,7 @@ function OverChart({ card, color, max, total }) {
   const o = hover !== null && card.overs[hover];
   return (
     <figure className="chart team" style={{ '--team': color }}>
-      <figcaption><Kit color={color} size={16} /><b>{card.team}</b><span className="muted small num">{o ? `Over ${o.over}: ${plural(o.runs, 'run')}${o.wickets ? `, ${plural(o.wickets, 'wicket')}` : ''}. ${o.bowler} bowled.` : `${card.runs}/${card.wickets}`}</span></figcaption>
+      <figcaption><Crest team={team} size="sm" /><b>{card.team}</b><span className="muted small num">{o ? `Over ${o.over}: ${plural(o.runs, 'run')}${o.wickets ? `, ${plural(o.wickets, 'wicket')}` : ''}. ${o.bowler} bowled.` : `${card.runs}/${card.wickets}`}</span></figcaption>
       <div ref={box} style={{ height: H }}>
         {W > 0 && (
           <svg width={W} height={H} role="img" aria-label={`Runs in each over for ${card.team}. The table below has every value.`} onMouseLeave={() => setHover(null)}>
@@ -85,7 +86,7 @@ export const Insights = memo(function Insights({ matchId, loop, innings, format,
   if (!history) return <Skeleton lines={6} label="Loading insights" />;
   const played = scorecard.filter((c) => c.overs.length);
   const max = Math.max(12, ...scorecard.flatMap((c) => c.overs.map((o) => o.runs)));
-  const color = (c) => teams.find((t) => t.id === c.teamId).color;
+  const side = (c) => teams.find((t) => t.id === c.teamId);
   const best = (c) => [...c.partnerships, c.partnership].reduce((a, p) => (p.runs > a.runs ? p : a), { runs: 0, batters: [] });
   const rows = [
     ['Run rate', (c) => c.runRate.toFixed(2)],
@@ -103,7 +104,7 @@ export const Insights = memo(function Insights({ matchId, loop, innings, format,
         <div className="row-head"><h2 id="overs-title">Runs in each over</h2>{played.length > 0 && <p className="legend muted small"><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" className="fall" /></svg>a wicket</p>}</div>
         {played.length ? (
           <>
-            <div className="charts">{played.map((c) => <OverChart key={c.number} card={c} color={color(c)} max={max} total={parseInt(format.slice(1), 10)} />)}</div>
+            <div className="charts">{played.map((c) => <OverChart key={c.number} card={c} team={side(c)} max={max} total={parseInt(format.slice(1), 10)} />)}</div>
             <details>
               <summary>Show as a table</summary>
               <table>
@@ -119,7 +120,7 @@ export const Insights = memo(function Insights({ matchId, loop, innings, format,
       <div className="pair">
         <section aria-labelledby="how-title">
           <h2 id="how-title">How {now.team} are scoring</h2>
-          <dl className="bars team" style={{ '--team': color(now) }}>{kinds.map(([k, n]) => (
+          <dl className="bars team" style={{ '--team': side(now).color }}>{kinds.map(([k, n]) => (
             <div key={k}><dt>{k}</dt><dd><span className="track" aria-hidden="true">{n > 0 && <span style={{ width: `${(n / most) * 100}%` }} />}</span><b className="num">{n}</b></dd></div>
           ))}</dl>
         </section>

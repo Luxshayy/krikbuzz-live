@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { SETTINGS } from '../../../shared/community/settings.js';
-import { Button, Notice, Page, Problem, Segmented, Skeleton } from '../components/ui.jsx';
+import { Icon } from '../components/icons.jsx';
+import { Button, CardsLoading, Notice, Page, PageHead, Problem, Segmented } from '../components/ui.jsx';
 import { useAuth } from '../context/auth.jsx';
 import { api } from '../services/api.js';
 import { MatchCard } from './parts.jsx';
@@ -29,6 +30,7 @@ const LOOK = [['', 'All'], ['live', 'Live'], ['upcoming', 'Upcoming'], ['complet
 const TEXT = ['q', 'city', 'ground'];
 
 export function BrowsePage() {
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const status = GROUPS.some(([k]) => k === params.get('status')) ? params.get('status') : '';
   const query = params.toString();
@@ -76,9 +78,9 @@ export function BrowsePage() {
   const searching = TEXT.some((k) => typed[k].trim());
   return (
     <Page className="community" title="Community matches | Krikbuzz Live">
-      <div className="page-head"><div><h1>Community matches</h1><p className="muted">Real friendly matches, scored by the people playing them.</p></div><Create /></div>
+      <PageHead title="Community matches" note="Real friendly matches, scored by the people playing them.">{user && <Button to="/community/mine">Your matches</Button>}<Create /></PageHead>
       <search className="find">
-        <input type="search" aria-label="Search by match or team name" placeholder="Match or team name" value={typed.q} maxLength={60} onChange={(e) => change({ q: e.target.value })} />
+        <div className="find-name"><Icon name="search" /><input type="search" aria-label="Search by match or team name" placeholder="Match or team name" value={typed.q} maxLength={60} onChange={(e) => change({ q: e.target.value })} /></div>
         <details open={place || undefined}><summary>City or ground</summary><div className="find-place">
           <input aria-label="City" placeholder="City" value={typed.city} maxLength={40} onChange={(e) => change({ city: e.target.value })} />
           <input aria-label="Ground" placeholder="Ground" value={typed.ground} maxLength={40} onChange={(e) => change({ ground: e.target.value })} />
@@ -86,14 +88,14 @@ export function BrowsePage() {
         <Segmented label="Status" options={LOOK} value={status} onChange={look} className="even" />
       </search>
       {error && <Problem>{error}</Problem>}
-      {!found && !error && <Skeleton lines={6} label="Loading matches" />}
+      {!found && !error && <CardsLoading label="Loading matches" />}
       {found?.off && <Notice title="Friendly matches are off right now">The main matches carry on as usual.</Notice>}
       {found && !found.off && !groups.length && (searching || status
         ? <Notice title="No matches found">{searching ? 'Try fewer letters, or another status.' : 'Nothing with this status yet.'}</Notice>
         : <Notice title="No matches yet">Set up the first one: two teams, a number of overs, and you’re ready to score.</Notice>)}
       {groups.map(([k, title]) => (
         <section key={k} aria-label={title}>
-          <h2>{title}</h2>
+          <h2 className="group-title">{k === 'live' && <span className="lamp" aria-hidden="true" />}{title}</h2>
           <div className="cards">{found[k].matches.map((m) => <MatchCard key={m.id} m={m} />)}</div>
           {found[k].next && <Button wide busy={busy === k} disabled={busy === k} onClick={() => more(k)}>Show more</Button>}
         </section>
@@ -114,9 +116,9 @@ export function MinePage() {
   if (!user) return <Page title="Your matches | Krikbuzz Live"><Notice level="h1" title="Log in to see your matches" action={<Button variant="primary" onClick={() => askToLogin('', 'login')}>Log in</Button>}>Matches you set up, score or play in are listed here.</Notice></Page>;
   return (
     <Page className="community" title="Your matches | Krikbuzz Live">
-      <div className="page-head"><div><h1>Your matches</h1><p className="muted">Matches you set up, score or play in.</p></div><Create /></div>
+      <PageHead title="Your matches" note="Matches you set up, score or play in."><Button to="/community">Browse all</Button><Create /></PageHead>
       {error && <Problem>{error}</Problem>}
-      {!list && !error && <Skeleton lines={6} label="Loading your matches" />}
+      {!list && !error && <CardsLoading label="Loading your matches" />}
       {list && !list.length && <Notice title="Nothing here yet" action={<Create />}>Set up a match, or open an invitation someone sent you.</Notice>}
       <div className="cards">{list?.map((m) => (
         <MatchCard key={m.id} m={m} to={m.status === 'draft' ? `/community/${m.id}/setup` : `/community/${m.id}`}>

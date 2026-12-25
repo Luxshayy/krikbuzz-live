@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router';
-import { Icon, Kit } from '../components/icons.jsx';
+import { Crest, Icon } from '../components/icons.jsx';
 import { toast } from '../components/Toasts.jsx';
 import { BallMark, IconButton, Tag } from '../components/ui.jsx';
 import { clock, day, plural } from './model.js';
@@ -94,11 +94,13 @@ export function MatchCard({ m, to = `/community/${m.id}`, children }) {
       <ul className="friendly-teams">
         {m.teams.map((t) => {
           const i = innings.find((x) => x.team === t.id);
-          return <li key={t.id}><span className="who"><Kit color={t.color} />{t.name}</span><span className="num">{i ? <><b>{i.runs}/{i.wickets}</b> <span className="muted">({i.overs})</span></> : <span className="muted">{innings.length ? 'Yet to bat' : ''}</span>}</span></li>;
+          return <li key={t.id}><span className="who"><Crest team={t} />{t.name}</span><span className="num">{i ? <><b>{i.runs}/{i.wickets}</b> <span className="muted">({i.overs})</span></> : <span className="muted">{innings.length ? 'Yet to bat' : ''}</span>}</span></li>;
         })}
       </ul>
-      {news && <p className="friendly-news">{news}</p>}
-      <p className="muted small">{[m.overs && plural(m.overs, 'over'), m.side && `${m.side} a side`, [m.ground, m.city].filter(Boolean).join(', ')].filter(Boolean).join('. ')}</p>
+      <div className="friendly-facts">
+        {news && <p className="friendly-news">{news}</p>}
+        <p className="muted small">{[m.overs && plural(m.overs, 'over'), m.side && `${m.side} a side`, [m.ground, m.city].filter(Boolean).join(', ')].filter(Boolean).join('. ')}</p>
+      </div>
       {children}
     </article>
   );

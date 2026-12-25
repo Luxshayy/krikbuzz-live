@@ -1,8 +1,8 @@
 import { memo, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { overs, plural, surname } from '../utils/match.js';
-import { Icon, Kit } from './icons.jsx';
-import { BallMark, glide, Roll } from './ui.jsx';
+import { Crest, Icon } from './icons.jsx';
+import { BallMark, glide, OverStrip, Roll } from './ui.jsx';
 
 const LABEL = { live: 'Live', connecting: 'Connecting', reconnecting: 'Reconnecting', offline: 'Offline' };
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -71,21 +71,31 @@ export function Equation({ match }) {
   return <p className="equation muted">First innings. {other.name} bat next.</p>;
 }
 
+/** Both sides by name, each with its badge. Read out as one title. */
+const Sides = ({ title, teams }) => (
+  <>
+    <span className="sr">{title}</span>
+    <span className="sides" aria-hidden="true">{teams.map((t, i) => <span key={t.id}>{i > 0 && <i>v</i>}<Crest team={t} size="sm" />{t.name}</span>)}</span>
+  </>
+);
+
 /** `to` makes the whole board open the match. The animation's own buttons sit above that link. */
 export function Scoreboard({ match, balls, status, viewers, savedAt, stage, to, heading: Heading = 'h1', totalRef, children }) {
   const { score, teams, result } = match;
   const team = teams.find((t) => t.id === score.teamId);
+  const card = match.scorecard.find((c) => c.number === match.innings);
+  const sides = <Sides title={match.title} teams={teams} />;
   return (
     <section className="board-box" aria-label="Scoreboard">
       <div className="board">
         <div className="board-id">
-          <Heading>{to ? <Link to={to}>{match.title}</Link> : match.title}</Heading>
+          <Heading>{to ? <Link to={to}>{sides}</Link> : sides}</Heading>
           <p className="muted small">{match.format}, {match.venue}</p>
         </div>
         {stage}
         <LiveStatus status={status} viewers={viewers} savedAt={savedAt} />
         <div className="board-score">
-          <p className="batting"><Kit color={team.color} />{score.team}</p>
+          <p className="batting"><Crest team={team} />{score.team}</p>
           <Total score={score} ref={totalRef} />
           <dl className="rates">
             <div><dt>Overs</dt><dd>{score.overs}</dd></div>
@@ -95,8 +105,9 @@ export function Scoreboard({ match, balls, status, viewers, savedAt, stage, to, 
           <Equation match={match} />
         </div>
         {children}
-        <AtCrease card={match.scorecard.find((c) => c.number === match.innings)} crease={match.crease} bowlerId={balls.at(-1)?.bowler.id} />
+        <AtCrease card={card} crease={match.crease} bowlerId={balls.at(-1)?.bowler.id} />
         <OverRail balls={balls} />
+        <OverStrip overs={card?.overs ?? []} total={parseInt(match.format.slice(1), 10)} color={team.color} />
       </div>
     </section>
   );
@@ -116,7 +127,7 @@ export function ScoreBar({ total, match, balls }) {
   return (
     <div className="score-bar" data-on={on || undefined}>
       <button type="button" className="wrap" onClick={() => window.scrollTo({ top: 0, behavior: glide() })}>
-        <Kit color={team.color} size={16} />
+        <Crest team={team} size="sm" />
         <b>{score.short}</b>
         <b className="bar-score">{score.runs}/{score.wickets}</b>
         <span className="muted num">({score.overs})</span>

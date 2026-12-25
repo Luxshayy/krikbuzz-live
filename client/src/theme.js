@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 const KEY = 'krikbuzz.theme';
 const THEMES = ['system', 'light', 'dark'];
 // The browser's own toolbar can't read our stylesheet. These match --bg in tokens.css.
-export const TOOLBAR = { light: '#edf1f3', dark: '#0b131b' };
+export const TOOLBAR = { light: '#ecf1ed', dark: '#0a1813' };
 
 /**
  * The chosen theme, kept outside React: switching changes one attribute on the

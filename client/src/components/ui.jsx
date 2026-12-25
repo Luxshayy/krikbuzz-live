@@ -1,7 +1,7 @@
 import { Component, useEffect } from 'react';
 import { Link } from 'react-router';
 import { mark } from '../utils/match.js';
-import { Icon } from './icons.jsx';
+import { Icon, Stumps } from './icons.jsx';
 
 const cx = (...names) => names.filter(Boolean).join(' ');
 
@@ -43,7 +43,7 @@ export function Roll({ value }) {
 }
 
 export function Notice({ title, children, action, level: Title = 'p' }) {
-  return <div className="notice"><Title className="notice-title">{title}</Title>{children && <p>{children}</p>}{action}</div>;
+  return <div className="notice"><Stumps /><Title className="notice-title">{title}</Title>{children && <p>{children}</p>}{action}</div>;
 }
 
 /** Something went wrong here, next to what caused it. */
@@ -53,10 +53,33 @@ export const Skeleton = ({ lines = 4, label = 'Loading' }) => (
   <div className="skeleton" role="status" aria-label={label}>{Array.from({ length: lines }, (_, i) => <span key={i} />)}</div>
 );
 
+/** Match cards on their way. */
+export const CardsLoading = ({ label }) => <div className="skeleton cards" role="status" aria-label={label}><span /><span /><span /></div>;
+
+/** The top of a page: its name, a line on what it is for, and what to do there. */
+export const PageHead = ({ title, note, level: Title = 'h1', id, children }) => (
+  <div className="page-head"><div><Title id={id}>{title}</Title>{note && <p>{note}</p>}</div>{children && <div className="page-acts">{children}</div>}</div>
+);
+
+/**
+ * The innings so far, an over at a time: taller for more runs, a red cap for a wicket.
+ * The same figures are written in the scorecard and Insights, so this is only a picture.
+ */
+export function OverStrip({ overs, total, color }) {
+  if (!total || total > 60) return null;
+  const most = Math.max(10, ...overs.map((o) => o.runs));
+  return (
+    <div className="strip team" style={{ '--team': color }} aria-hidden="true">
+      <p>Runs in each over</p>
+      <ol>{Array.from({ length: total }, (_, i) => { const o = overs[i]; return <li key={i} data-w={o?.wickets > 0 || undefined}>{o && <i style={{ height: `${Math.max(8, (o.runs / most) * 100)}%` }} />}</li>; })}</ol>
+    </div>
+  );
+}
+
 /** The scoreboard's own shape while it loads, so nothing moves when the score arrives. */
 export const BoardSkeleton = () => (
   <div className="board-box" role="status" aria-label="Loading the match">
-    <div className="board loading"><div className="board-id"><span /><span /></div><div className="scene"><div className="stage" /><div className="stage-bar" /></div><div className="board-score"><span /><span /><span /></div><div className="crease"><span /><span /></div><div className="rail" /></div>
+    <div className="board loading"><div className="board-id"><span /><span /></div><div className="scene"><div className="stage" /><div className="stage-bar" /></div><div className="board-score"><span /><span /><span /></div><div className="crease"><span /><span /></div><div className="rail" /><div className="strip" /></div>
   </div>
 );
 

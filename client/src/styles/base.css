@@ -1,12 +1,13 @@
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scrollbar-color: var(--border) transparent; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--t-3)/1.5 var(--font); }
 #root { display: flex; flex-direction: column; min-height: 100dvh; }
 h1, h2, h3, p, dl, dd, ol, ul, figure, fieldset, legend { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
 fieldset { border: 0; min-width: 0; }
 h1, h2, h3 { font-size: inherit; font-weight: var(--w-strong); text-wrap: balance; }
-h2 { font-size: var(--t-4); line-height: 1.3; }
+/* Section names are signwriting: the condensed cut, set large. What people read is set in the text face. */
+h2, caption, .sign { font: var(--w-sign) var(--t-5)/1.1 var(--font-score); letter-spacing: .003em; }
 p { text-wrap: pretty; }
 a { color: inherit; text-underline-offset: .2em; }
 b, strong { font-weight: var(--w-strong); }
@@ -15,6 +16,7 @@ button { padding: 0; border: 0; background: none; text-align: inherit; cursor: p
 button:disabled { cursor: not-allowed; }
 svg { display: block; }
 abbr { text-decoration: none; }
+::selection { background: var(--accent); color: var(--on-accent); }
 
 /* A gap, then a ring: it stands out on every surface and on the accent itself. */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -28,7 +30,7 @@ main:focus { outline: none; }
 .wrap { width: 100%; max-width: var(--page); margin-inline: auto; padding-inline: var(--gutter); }
 
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-th, td { padding: .625rem var(--s2); text-align: right; vertical-align: top; font-weight: 400; }
+th, td { padding: .6875rem var(--s2); text-align: right; vertical-align: top; font-weight: 400; }
 tbody tr + tr > * { border-top: 1px solid var(--divider); }
 thead th { padding-block: var(--s1) var(--s2); color: var(--text-3); font-size: var(--t-1); white-space: nowrap; border-bottom: 1px solid var(--divider); }
 tr > :first-child { padding-left: 0; text-align: left; }

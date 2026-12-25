@@ -4,7 +4,7 @@ import { ballsLeft, canHaveShot, effective, RuleError } from '../../../shared/co
 import { SETTINGS } from '../../../shared/community/settings.js';
 import { resultText } from '../../../shared/community/words.js';
 import { ConfirmDialog } from '../components/Dialogs.jsx';
-import { Icon, Kit } from '../components/icons.jsx';
+import { Crest, Icon } from '../components/icons.jsx';
 import { Button, Notice, Page, Problem, Skeleton } from '../components/ui.jsx';
 import { useAuth } from '../context/auth.jsx';
 import { api } from '../services/api.js';
@@ -236,7 +236,7 @@ function Keys({ match, live, v, outbox, q, log, state }) {
         {low}
         <Sent q={q} v={v} match={match} />
       </div>
-      {wide && <div className="pad-wheel">{wheel || (match.wheel ? <div className="ask-shot idle"><p><b>Where did it go?</b></p><p className="muted">After a ball off the bat, tap the field here.</p></div> : <Cards state={state} match={match} more={false} />)}</div>}
+      {wide && <div className="pad-wheel">{wheel || <>{match.wheel && <div className="ask-shot idle"><p><b>Where did it go?</b></p><p className="muted">After a ball off the bat, tap the field here.</p></div>}<Cards state={state} match={match} more={false} /></>}</div>}
 
       {sheet === 'wicket' && <WicketSheet match={match} log={log} state={state} onScore={score} onClose={close} />}
       {sheet?.wicketOn && <WicketSheet match={match} log={log} state={state} start={sheet.wicketOn} onScore={score} onClose={close} />}
@@ -273,7 +273,17 @@ function nameIt(e, state) {
 
 function PadBoard({ match, state, status, balls, compact, onBalls, onCard }) {
   const inn = state.innings.at(-1);
-  if (!inn) return <header className="pad-top"><Link to={`/community/${match.id}`} className="icon-btn" aria-label="Back to the match"><Icon name="back" /></Link><b>{match.name}</b></header>;
+  if (!inn) {
+    return (
+      <>
+        <header className="pad-top"><Link to={`/community/${match.id}`} className="icon-btn" aria-label="Back to the match"><Icon name="back" /></Link><b>{match.name}</b></header>
+        <div className="pad-sides">
+          {match.teams.map((t) => <p key={t.id}><Crest team={t} size="lg" />{t.name}</p>)}
+          <p className="muted">{plural(match.overs, 'over')} each</p>
+        </div>
+      </>
+    );
+  }
   const c = chase(state, ballsLeft(state));
   const team = teamOf(match, inn.batting);
   const other = state.innings.length === 2 && state.innings[0];
@@ -289,7 +299,7 @@ function PadBoard({ match, state, status, balls, compact, onBalls, onCard }) {
         <span className={`state ${status}`}><span className="lamp" aria-hidden="true" />{{ live: 'Live', connecting: 'Connecting', reconnecting: 'Reconnecting', offline: 'Offline' }[status]}</span>
       </header>
       <div className="pad-score">
-        <div><span className="batting"><Kit color={team.color} size={16} />{team.name}</span><strong aria-label={`${inn.runs} for ${inn.wickets}`}>{inn.runs}/{inn.wickets}</strong></div>
+        <div><span className="batting"><Crest team={team} size="sm" />{team.name}</span><strong aria-label={`${inn.runs} for ${inn.wickets}`}>{inn.runs}/{inn.wickets}</strong></div>
         <div className="num"><span><b>{inn.score.overs}</b> of {plural(state.overs, 'over')}</span><span>Run rate <b>{rate(inn)}</b></span>{other && <span>{teamOf(match, other.batting).name} <b>{other.runs}</b></span>}</div>
       </div>
       {!compact && c && <p className="pad-need"><b>{c.need} needed from {plural(c.left, 'ball')}</b><span className="muted">{c.rate} an over</span></p>}

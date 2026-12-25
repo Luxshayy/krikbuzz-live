@@ -3,7 +3,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { localRules, RULES, SETTINGS } from '../../../shared/community/settings.js';
 import { tossText } from '../../../shared/community/words.js';
 import { ConfirmDialog, Field } from '../components/Dialogs.jsx';
-import { Button, IconButton, Notice, Page, Problem, Skeleton } from '../components/ui.jsx';
+import { Icon } from '../components/icons.jsx';
+import { Button, IconButton, Notice, Page, PageHead, Problem, Skeleton } from '../components/ui.jsx';
 import { useAuth } from '../context/auth.jsx';
 import { api } from '../services/api.js';
 import { day, plural } from './model.js';
@@ -143,14 +144,16 @@ function Wizard({ form, match }) {
   const Step = { match: MatchStep, teams: TeamsStep, rules: RulesStep, part: PartStep, toss: TossStep, review: Review }[step];
   return (
     <Page className="community setup" title={`${m ? 'Set up' : 'Create'} a match | Krikbuzz Live`}>
-      <h1>{started ? 'Edit names' : m?.name && published ? 'Edit the match' : 'Create a match'}</h1>
+      <PageHead title={started ? 'Edit names' : m?.name && published ? 'Edit the match' : 'Create a match'} />
       <nav className="steps" aria-label="Steps" ref={line}>
-        <ol>{steps.map(([k, t], i) => <li key={k}><button type="button" aria-current={k === step ? 'step' : undefined} disabled={!m && i > 0} data-done={(m && i < at) || undefined} onClick={() => k !== step && save(k)}><span className="num">{i + 1}</span>{t}</button></li>)}</ol>
+        <ol>{steps.map(([k, t], i) => <li key={k}><button type="button" aria-current={k === step ? 'step' : undefined} disabled={!m && i > 0} data-done={(m && i < at) || undefined} onClick={() => k !== step && save(k)}><span className="num">{m && i < at ? <Icon name="check" size={16} /> : i + 1}</span><span className="step-name">{t}</span></button></li>)}</ol>
       </nav>
       <form className="form setup-step" noValidate onSubmit={(e) => { e.preventDefault(); if (step === 'review') { if (published) done(); else publish(); } else if (published || at === steps.length - 1) done(); else save(steps[at + 1][0]); }}>
-        <h2 className="sr">{steps[at][1]}</h2>
-        {started && <p className="muted">The match has started, so teams, overs and rules are fixed. A new name shows everywhere, past balls included.</p>}
-        <Step f={f} change={change} started={started} show={show} match={m} onMatch={(x) => setM((was) => ({ ...x, started: was.started }))} />
+        <div className="step-body">
+          <h2>{steps[at][1]}</h2>
+          {started && <p className="muted">The match has started, so teams, overs and rules are fixed. A new name shows everywhere, past balls included.</p>}
+          <Step f={f} change={change} started={started} show={show} match={m} onMatch={(x) => setM((was) => ({ ...x, started: was.started }))} />
+        </div>
         {error && <Problem>{error}</Problem>}
         <div className="setup-foot">
           {at > 0 && <Button size="lg" onClick={() => show(steps[at - 1][0])}>Back</Button>}
@@ -158,7 +161,7 @@ function Wizard({ form, match }) {
             {waits ? 'Decide later' : published ? (step === 'toss' ? 'Done' : 'Save') : step === 'review' ? 'Create the match' : 'Next'}
           </Button>
         </div>
-        {m && !started && <Button variant="quiet" className="remove" onClick={() => setRemoving(true)}>Delete this match</Button>}
+        {m && !started && <Button variant="quiet" size="sm" icon="bin" className="remove" onClick={() => setRemoving(true)}>Delete this match</Button>}
       </form>
       <ConfirmDialog open={removing} title="Delete this match?" action="Delete it" onCancel={() => setRemoving(false)} onConfirm={async () => { setRemoving(false); try { await api(`/community/matches/${m.id}`, { method: 'DELETE' }); go('/community/mine', { replace: true }); } catch (e) { setError(e.message); } }}>
         <p>The teams, rules and links go with it. This can’t be undone.</p>
@@ -199,7 +202,7 @@ function TeamsStep({ f, change, started }) {
   const set = (i, players) => change({ teams: f.teams.map((t, j) => (j === i ? { ...t, players } : t)) });
   return (
     <>
-      {!started && <p className="count" role="status"><b>{a.name || 'First team'} {a.players.length}, {b.name || 'Second team'} {b.players.length}</b> <span className="muted">{a.players.length + b.players.length === 0 ? 'Add the same number of players to each.' : problem ?? note}</span></p>}
+      {!started && <p className="count" role="status"><b>{a.name || 'First team'} <span className="num">{a.players.length}</span></b> <b>{b.name || 'Second team'} <span className="num">{b.players.length}</span></b> <span className="muted">{a.players.length + b.players.length === 0 ? 'Add the same number of players to each.' : problem ?? note}</span></p>}
       <div className="squads">{f.teams.map((t, i) => <Squad key={i} team={t} fixed={started} onChange={(players) => set(i, players)} onName={(name) => change({ teams: f.teams.map((x, j) => (j === i ? { ...x, name } : x)) })} />)}</div>
     </>
   );
@@ -292,7 +295,7 @@ function Review({ f, show, match }) {
   const rows = [
     ['match', 'Match', <><b>{f.name}</b><br />{f.visibility === 'public' ? 'Public. Anyone can find it and read the players’ names.' : f.visibility === 'private' ? 'Private. Only people you invite can see it.' : missing('match', f)}<br />{f.startsAt ? day(f.startsAt) : 'Starts today'}{(f.ground || f.city) && `, ${[f.ground, f.city].filter(Boolean).join(', ')}`}</>],
     ...f.teams.map((t) => ['teams', t.name || 'Team', <>{t.players.length ? t.players.map((p) => `${p.name}${p.keeper ? ' (keeper)' : ''}${p.hand === 'left' ? ' (left-handed)' : ''}`).join(', ') : 'No players yet'}</>]),
-    ['rules', 'Rules', <>{f.overs ? `${plural(f.overs, 'over')} an innings` : missing('rules', f)}. {rules.length ? 'The Laws of Cricket, with these local rules:' : 'The Laws of Cricket, with no local rules.'}{rules.length > 0 && <ul className="rules">{rules.map((r) => <li key={r}>{r}</li>)}</ul>}</>],
+    ['rules', 'Rules', <>{f.overs ? `${plural(f.overs, 'over')} an innings.` : missing('rules', f)} {rules.length ? 'The Laws of Cricket, with these local rules:' : 'The Laws of Cricket, with no local rules.'}{rules.length > 0 && <ul className="rules">{rules.map((r) => <li key={r}>{r}</li>)}</ul>}</>],
     ['part', 'You', <>{f.you.plays === null ? missing('part', f) : f.you.plays ? `Scoring, and playing as ${who?.name ?? '…'}` : 'Scoring only'}</>],
     ['toss', 'Toss', <>{match.toss?.side && match.toss.winner ? `${match.toss.side === 'heads' ? 'Heads' : 'Tails'}. ` : ''}{match.toss?.status === 'skipped' ? 'Skipped. You choose who bats when the match starts.' : tossText(match.toss, match.teams) ?? 'Not yet. You can do it before the first ball.'}</>],
   ];

@@ -24,6 +24,13 @@ const PATHS = {
   eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',
   leave: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',
   control: 'M4 7h9M17 7h3M4 17h3M11 17h9M13 4.5v5M7 14.5v5',
+  flag: 'M6 21V4.500M6 5c4-2 7 2 12 0v8.500c-5 2-8-2-12 0',
+  pin: 'M12 21c-4-4.500-6.500-7.700-6.500-11a6.500 6.500 0 0 1 13 0c0 3.300-2.500 6.500-6.500 11zM12 7.700a2.300 2.300 0 1 0 0 4.600a2.300 2.300 0 0 0 0-4.600',
+  target: 'M12 3.500a8.500 8.500 0 1 0 0 17a8.500 8.500 0 0 0 0-17M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8',
+  ask: 'M4.500 5h15v11h-8l-4 3.500V16h-3zM9 10.500h6',
+  book: 'M5 4h14v16H5zM5 9h14M10 9v11',
+  search: 'M10.500 4a6.500 6.500 0 1 0 0 13a6.500 6.500 0 0 0 0-13M15.300 15.300L20 20',
+  bin: 'M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7M10.500 11v5M13.500 11v5',
 };
 
 export function Icon({ name, size = 20 }) {
@@ -34,11 +41,26 @@ export function Icon({ name, size = 20 }) {
   );
 }
 
-/** The shirt a team wears on the animated ground, so a name can be matched to the players. */
-export function Kit({ color, size = 18 }) {
+const SMALL = /^(of|the|and|de|da)$/i;
+/** Three letters at most, from a name that came without a short one. */
+const letters = (name) => { const words = name.split(/[\s.-]+/).filter((w) => w && !SMALL.test(w)); return (words.length > 1 ? words.slice(0, 3).map((w) => [...w][0]).join('') : [...(words[0] ?? '?')].slice(0, 3).join('')).toUpperCase(); };
+
+/** A team's cap badge. The name is always written next to it, so it is only a picture. */
+export function Crest({ team, size = '' }) {
+  const says = team.short ?? letters(team.name);
   return (
-    <svg className="kit team" style={{ '--team': color }} viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
-      <path d="M8.5 3.5 3 6.5l2 4.5 2.5-1V20.5h9V10l2.5 1 2-4.5-5.5-3a3.6 3.6 0 0 1-7 0z" fill="var(--team-mark)" />
+    <svg className={`crest team ${size}`} style={{ '--team': team.color }} viewBox="0 0 28 32" aria-hidden="true">
+      <path className="shield" d="M2 3.500h24V18c0 6-5.500 9.800-12 12.500C7.500 27.800 2 24 2 18z" strokeLinejoin="round" />
+      <text x="14" y={/[MW].*[MW]/.test(says) ? 19 : 19.5} style={/[MW].*[MW]/.test(says) ? { fontSize: 11.5 } : undefined}>{says}</text>
+    </svg>
+  );
+}
+
+/** Three stumps, and a ball on its way: for a place with nothing in it yet. */
+export function Stumps() {
+  return (
+    <svg className="stumps" viewBox="0 0 56 56" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+      <path d="M18 50V17M28 50V17M38 50V17M8 50h40" /><path className="bail" d="M17 11.500l10-2M30 10l9 1.500" stroke="currentColor" />
     </svg>
   );
 }
