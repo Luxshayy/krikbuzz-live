@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { applyDelivery, createMatchState, eligibleBowlers } from '../../src/modules/cricket/engine.js';
+import { applyDelivery, createMatchState, eligibleBowlers, runRate } from '../../src/modules/cricket/engine.js';
 import { generateDelivery } from '../../src/modules/cricket/generator.js';
 import { publicInnings } from '../../src/modules/matches/match.service.js';
 import { DEMO_TEAMS } from '../../src/modules/cricket/teams.js';
-import { agree } from '../scorebook.js';
+import { agree, rate } from '../scorebook.js';
 
 const seeded = (seed) => () => {
   seed = (seed * 1664525 + 1013904223) % 4294967296;
@@ -129,4 +129,11 @@ it('a two-over innings worked out by hand', () => {
   expect(c.runRate).toBe(16.5);
   expect(state.innings[1].target).toBe(34);
   expect(balls.map((b) => b.label)).toEqual(['0.1', '0.2', '0.2', '0.3', '0.3', '0.4', '0.5', '0.6', '1.1', '1.2', '1.2', '1.3', '1.4', '1.5', '1.6']);
+});
+
+it('both round a run rate the same way at every score, also when it ends in exactly half a hundredth', () => {
+  expect(runRate(107, 80)).toBe(8.03); // 8.025
+  const differ = [];
+  for (let balls = 1; balls <= 120; balls += 1) for (let runs = 0; runs <= 400; runs += 1) if (runRate(runs, balls) !== rate(runs, balls)) differ.push(`${runs} off ${balls}`);
+  expect(differ).toEqual([]);
 });

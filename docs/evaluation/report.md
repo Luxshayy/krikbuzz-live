@@ -67,7 +67,7 @@ Ask the Match also learned the required rate, recent balls and both totals. The 
 | When the bowling server is killed on an overloaded machine, the next ball can take over 3 s (4.1 s at worst). No ball is lost. Not new | Low | Use a host with processor time to spare. A faster beat didn't cure it |
 | Real Redis | Medium, only for two servers | One command once there is one: see [load tests](load-tests.md) |
 | The free Gemini key failed 14 of 83 requests | Medium | A paid key, if AI wording matters to the grade |
-| Not tested: Safari, Firefox, real phones, a screen reader, GitHub's Linux runner on this code | Medium | A real phone first. GitHub runs the tests on the next push |
+| Not tested: Safari, Firefox, real phones, a screen reader | Medium | A real phone first |
 
 **Accepted limits**
 - With Redis away, or slower than half a second, each server counts the chat limit by itself.
@@ -79,9 +79,11 @@ Ask the Match also learned the required rate, recent balls and both totals. The 
 
 ## Tests
 
-`npm test`: **664 passed, 0 failed, 0 skipped**, in 63 s on a quiet laptop. There were 447 at the start. `npm run check:contract`: 32 of 32 on the final build.
+`npm test`: **665 passed, 0 failed, 0 skipped**, in about 70 s on a quiet laptop. There were 447 at the start. `npm run check:contract`: 32 of 32 on the final build.
 
 Two load scripts were wrong too. The crash test had failed every time since the second match was added, because it counted both matches' balls, and nobody had run it. The replay test reported "0 ms" when nobody finished. Both are fixed.
+
+**The first run on GitHub had one failure**, 663 of 664. A run rate of exactly 8.025 came out as 8.03 in the app and 8.02 in our separate scorebook. The app was right: it is exact for every score up to 600 runs and 300 balls. The scorebook's rounding was corrected, and a test now compares the two at every score.
 
 **On an overloaded laptop some tests fail**, because they measure real time or run out of it. One late full run failed for that reason, and we didn't keep its messages. We then overloaded the laptop on purpose. That showed the shared-read defect above, two tests with too little time, one that confused a slow Redis with a missing one, and one stricter than the requirement. All are corrected. In the worst of three such runs, three live-feed tests still ran out of time.
 
@@ -89,7 +91,7 @@ The first full run had one failure of another kind. A new test sent 60 messages 
 
 | Area | Tests | Not covered |
 |---|---|---|
-| Scoring and data | 130 | |
+| Scoring and data | 131 | |
 | Live feed, recovery, two servers | 33 | A real Redis, a real network |
 | Accounts and permissions | 56 | |
 | Predictions, chat, notifications | 18 | Delivery to a device |

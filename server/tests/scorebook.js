@@ -12,7 +12,12 @@ import { publicInnings } from '../src/modules/matches/match.service.js';
 const sum = (rows, f) => rows.reduce((t, r) => t + f(r), 0);
 const count = (rows, f) => rows.filter(f).length;
 const oversText = (balls) => `${(balls - (balls % 6)) / 6}.${balls % 6}`;
-const rate = (runs, balls) => (balls ? Number(((runs / balls) * 6).toFixed(2)) : 0);
+/** Runs an over to two places, half going up. In whole numbers: 8.025 has no exact fraction in a computer. */
+export const rate = (runs, balls) => {
+  if (!balls) return 0;
+  const top = 1200 * runs + balls;
+  return ((top - (top % (2 * balls))) / (2 * balls)) / 100;
+};
 const TEXT = {
   bowled: (b) => `b ${b}`, lbw: (b) => `lbw b ${b}`, 'hit wicket': (b) => `hit wicket b ${b}`,
   caught: (b, f) => (f === b ? `c & b ${b}` : `c ${f} b ${b}`), stumped: (b, f) => `st ${f} b ${b}`, 'run out': (_b, f) => `run out (${f})`,
