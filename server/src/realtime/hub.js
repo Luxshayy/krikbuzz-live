@@ -180,11 +180,12 @@ export class Hub {
   #onEvent(msg) {
     const room = this.rooms.get(msg.matchId);
     if (!room) return;
-    const once = msg.message?.id ?? msg.summary?.seq;
+    // Looked up after an outage, a message can still arrive by itself: Redis clients keep unsent ones for seconds.
+    const once = msg.type === 'commentary' ? `${msg.ballSeq} ${msg.text}` : msg.message?.id ?? msg.summary?.seq;
     if (once !== undefined) {
       if (room.told.has(once)) return;
       room.told.add(once);
-      if (room.told.size > 500) room.told.delete(room.told.values().next().value);
+      if (room.told.size > 1000) room.told.delete(room.told.values().next().value);
     }
     if (msg.type === 'commentary') {
       const e = room.ring[msg.ballSeq - (room.ring[0]?.msg.seq ?? 0)];

@@ -126,7 +126,7 @@ describe('while Redis is gone', () => {
     const user = { _id: fan.user.id, name: 'Farhan' };
     await other.chat.post(user, 'demo', { text: 'from the other side' });
     await app.chat.post(user, 'demo', { text: 'from this side' });
-    await wait(1200); // longer than either client keeps a message to send later
+    await wait(1200);
     expect(chats(viewer)).toEqual(['from this side']);
     await up();
     await until(() => chats(viewer).length >= 2);
@@ -148,6 +148,9 @@ describe('while Redis is gone', () => {
     const lines = () => viewer.all.filter((m) => m.type === 'commentary' && m.ballSeq === ball.seq);
     const summaries = () => viewer.all.filter((m) => m.type === 'innings_summary');
     await until(() => lines().length && summaries().length);
+    // The other server's client keeps an unsent message for up to 10 seconds, so it can still arrive after we looked it up.
+    other.bus.publish({ type: 'commentary', matchId: 'demo', ballSeq: ball.seq, text: 'A line from the other server.', source: 'ai' });
+    other.bus.publish({ type: 'innings_summary', matchId: 'demo', summary: { ...summary, seq: ball.seq } });
     await wait(300);
     expect(lines().map((m) => m.text)).toEqual(['A line from the other server.']);
     expect(summaries().map((m) => m.summary.headline)).toEqual(['Done.']);

@@ -27,7 +27,9 @@ More detail: [starting point](baseline.md), [load tests](load-tests.md), [AI](ai
 | 15 | Low | Jumping down the commentary feed (End key, scrollbar) made new balls push in, with no "new balls" button | It stays still and counts them | Browser |
 | 16 | Low | The contract check crashed when no server was running | Says so, and how to start one | By hand |
 
-One more defect was our own. The fix for number 9 let people share a database read. On a very busy server, somebody asking just after a ball could be given the answer from just before it. A friendly-match scorer could then be told that the score had moved on, although the ball counted. It was found by running the tests on an overloaded laptop, and was fixed before anything was committed (`integrity.test.js`).
+Two more defects were our own. The fix for number 9 let people share a database read. On a very busy server, somebody asking just after a ball could be given the answer from just before it. A friendly-match scorer could then be told that the score had moved on, although the ball counted. It was found by running the tests on an overloaded laptop, and was fixed before anything was committed (`integrity.test.js`).
+
+The fix for number 3 could send a commentary line twice. After an outage a server looks up the lines it missed, but the sending server's Redis client can keep a message for up to 10 seconds and deliver it later as well. The page showed it once, because it puts each line on its ball. GitHub's tests caught it (`redis.test.js`).
 
 Ask the Match also learned the required rate, recent balls and both totals. The main match's scoring rules, simulator, settings and API answers were not changed, except for the new refusals in 12 to 14.
 
@@ -83,7 +85,7 @@ Ask the Match also learned the required rate, recent balls and both totals. The 
 
 Two load scripts were wrong too. The crash test had failed every time since the second match was added, because it counted both matches' balls, and nobody had run it. The replay test reported "0 ms" when nobody finished. Both are fixed.
 
-**The first run on GitHub had one failure**, 663 of 664. A run rate of exactly 8.025 came out as 8.03 in the app and 8.02 in our separate scorebook. The app was right: it is exact for every score up to 600 runs and 300 balls. The scorebook's rounding was corrected, and a test now compares the two at every score.
+**The first run on GitHub had one failure**, 663 of 664. A run rate of exactly 8.025 came out as 8.03 in the app and 8.02 in our separate scorebook. The app was right: it is exact for every score up to 600 runs and 300 balls. The scorebook's rounding was corrected, and a test now compares the two at every score. A later run, on the pull request, failed on the commentary line sent twice, described above.
 
 **On an overloaded laptop some tests fail**, because they measure real time or run out of it. One late full run failed for that reason, and we didn't keep its messages. We then overloaded the laptop on purpose. That showed the shared-read defect above, two tests with too little time, one that confused a slow Redis with a missing one, and one stricter than the requirement. All are corrected. In the worst of three such runs, three live-feed tests still ran out of time.
 
