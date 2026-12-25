@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyBall, atBreak, ballsUntil, currentStand, mark, result } from '../../../client/src/utils/match.js';
+import { applyBall, atBreak, ballsUntil, currentStand, mark, result, startOver } from '../../../client/src/utils/match.js';
 import { applyDelivery, createMatchState, currentInnings } from '../../src/modules/cricket/engine.js';
 import { generateDelivery } from '../../src/modules/cricket/generator.js';
 import { DEMO_TEAMS } from '../../src/modules/cricket/teams.js';
@@ -108,5 +108,17 @@ describe('a ball in words', () => {
     const out = ball({ wicket: { player: 'Asha Rao' } });
     expect(mark(out).label).toBe('Wicket, Asha Rao');
     expect(result(out)).toEqual({ kind: 'wicket', text: 'Wicket' });
+  });
+});
+
+describe('coming back to a page that was left open', () => {
+  it('carries on from its last ball when the server still has the next one', () => {
+    expect(startOver({ lastSeq: 900, replayFrom: 850 }, 850)).toBe(false);
+    expect(startOver({ lastSeq: 900, replayFrom: 900 }, 900)).toBe(false);
+  });
+
+  it('loads the match again when the balls it missed are deleted, or the history was reset', () => {
+    expect(startOver({ lastSeq: 90_000, replayFrom: 12_000 }, 850)).toBe(true);
+    expect(startOver({ lastSeq: 20, replayFrom: 20 }, 850)).toBe(true);
   });
 });

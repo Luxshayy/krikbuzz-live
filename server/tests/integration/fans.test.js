@@ -175,25 +175,6 @@ describe('commentary', () => {
     for (;;) { const n = await Promise.all(writers.map((w) => w.run('demo', DEMO_TEAMS, { batch: 1 }))); if (!Math.max(...n)) break; }
     await everyBallHasOne();
   });
-  it('a slow AI holds up neither the balls nor their delivery, and a late answer replaces nothing', async () => {
-    const c = t.ws('matchId=demo');
-    await until(() => c.all.length);
-    let answer;
-    const slow = write(() => new Promise((r) => { answer = r; }));
-    const balls = await t.bowl(6);
-    const waiting = slow.run('demo', DEMO_TEAMS, { batch: 1 });
-    await until(() => answer);
-    const more = await t.bowl(6);
-    await until(() => c.balls.length === 12, 1000);
-    expect(Math.max(...c.balls.map((b) => b.receivedAt - b.ts))).toBeLessThan(1000);
-    await write(async () => 'not json').run('demo', DEMO_TEAMS, { batch: 1 }); // another server got there first
-    const before = await lines();
-    answer(JSON.stringify({ lines: balls.map((b) => ({ id: b.seq, text: `${b.batter.name} faces ${b.bowler.name}.` })) }));
-    await waiting;
-    expect(await lines()).toEqual(before);
-    expect(before.at(-1).seq).toBe(more.at(-1).seq);
-    c.close();
-  });
   it('a line sent back under the wrong ball, or for a ball never asked about, is not used', async () => {
     const balls = await t.bowl(6);
     const lost = balls.map((b) => ({ id: b.seq, text: `Gone! ${b.batter.name} is out.` }));

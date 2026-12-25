@@ -18,19 +18,24 @@ Free cluster limits, and what the app uses:
 
 | Limit | One instance uses |
 |---|---|
-| 512 MB, counting uncompressed data and indexes | About 87 MB a day, so about **6 days** |
+| 512 MB, counting uncompressed data and indexes | About **140 MB**, and it stays there, because balls older than 2 days are deleted. Accounts, chat and predictions come on top and are kept |
 | 10 GB out and 10 GB in per 7 days | About 7 GB out and 5.5 GB in, plus replays of old history |
 | 100 operations a second | 12 to 15 |
 
-These are estimates. We measured `demo` alone (71 MB a day, 5.6 GB out and 4.5 GB in a week, 10 to 12 operations a second) and added a fifth for `feature`, which bowls about a fifth as many balls.
+The size was [measured](evaluation/load-tests.md#days-of-balls-in-a-small-database) on a laptop with 5 days of both matches, not on Atlas. `KEEP_DAYS` changes how long balls are kept: 5 days need about 350 MB, and `0` keeps everything and fills the cluster in about a week.
 
-A second instance uses more of all but storage. For more than a few days, use a paid tier. Atlas free clusters run MongoDB 8.0; we tested on 7.0, so step 5 matters.
+The other two rows are estimates. We measured `demo` alone (5.6 GB out and 4.5 GB in a week, 10 to 12 operations a second) and added a fifth for `feature`, which bowls about a fifth as many balls.
+
+A second instance uses more of all but storage. Traffic is the limit with the least room, so for steady use take a paid tier. Atlas free clusters run MongoDB 8.0; we tested on 7.0, so step 5 matters.
 
 ## 2. Gemini
 
 - [ ] Create an API key in Google AI Studio. Put it in your local `.env` as `GEMINI_API_KEY`, never in a commit or a chat.
 - [ ] `npm run ai:eval` and read what it prints. It exits 2 if no key was found, and 1 if any check failed.
-- [ ] Look up your requests-per-day limit in AI Studio. Commentary makes about 320 calls an hour for each match that has fans watching. With nobody watching, `demo` makes 67. Chat adds one call a message, Ask up to two a question. If a limit is hit, the server log names it. Over the limit, the app falls back to non-AI text and retries later.
+- [ ] Look up your requests-per-day limit in AI Studio and set `AI_REQUESTS_PER_DAY` to it. It is 500 unless set, which is what the free key had on 26 December 2026; `0` means no limit. Commentary, innings summaries and friendly matches stop at 70% of it, and write our own lines from then on. The rest is kept for chat checks and Ask. If Google's limit is hit all the same, the server log names it, and those fall back too.
+- [ ] Give the live site a Google project of its own. The limit is per project, not per key, so a laptop on the same project uses up the same requests, and our count can't see that.
+
+While people watch, commentary makes about 320 requests an hour for each match. 70% of 500 therefore lasts a little over an hour of watching one match, or half an hour of both. With nobody watching there are no requests at all. Chat adds one a message, Ask up to three a question. The count starts again at midnight Pacific time, when Google's does.
 
 The default model is `gemini-3.5-flash-lite`, listed as stable with no shutdown date. We call `generateContent`, which is fully supported but which Google calls legacy. `GEMINI_MODEL` changes the model.
 
@@ -45,7 +50,7 @@ The default model is `gemini-3.5-flash-lite`, listed as stable with no shutdown 
 | Variable | Value |
 |---|---|
 | `MONGODB_URI` | From step 1 |
-| `COMMUNITY_MONGODB_URI` | Optional: a second free cluster, for friendly matches. `render.yaml` does not ask for it, so add it by hand. Without it they are off and nothing else changes |
+| `COMMUNITY_MONGODB_URI` | Optional: another database, for friendly matches. A second free cluster is safest; another database name in the same one also works, and shares its limits. `render.yaml` does not ask for it, so add it by hand. Without it they are off and nothing else changes |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The admin login, at least 8 characters. Not your own password from anywhere else |
 | `GEMINI_API_KEY` | From step 2 |
 
@@ -68,14 +73,15 @@ npm run load -- https://<your-app>.onrender.com
 
 ## 6. Just before judging
 
-- [ ] Start with an empty history: change the database name in `MONGODB_URI` (for example `/krikbuzz_final`) and redeploy. `since=0` returns every ball, about 45 MB per client after one day.
+- [ ] Start with an empty history: change the database name in `MONGODB_URI` (for example `/krikbuzz_final`) and redeploy. `since=0` returns every ball that is kept: about 45 MB per client after one day, 90 MB from the second on.
+- [ ] Do that less than 2 days before judging, or set `KEEP_DAYS` higher (5 fits). After that `since=0` no longer starts at ball 1, and a strict checker might expect it to.
 - [ ] Run `check:contract` once more.
 
 ## If something goes wrong
 
 - **Won't start:** the log lists every configuration problem by name, never by value.
 - **`MongoServerSelectionError`:** the Atlas IP list or the password.
-- **Bad deploy:** roll back from the Render dashboard. This version adds fields and removes none, so the previous commit can read its data.
+- **Bad deploy:** roll back from the Render dashboard. This version adds fields and removes none, so the previous commit can read its data. One from before the clean-up answers `since=0` with nothing once old balls are deleted.
 
 ## One instance or two
 

@@ -8,7 +8,7 @@ import { ChatService } from '../../src/modules/chat/chat.js';
 import { MatchService } from '../../src/modules/matches/match.service.js';
 import { Bus } from '../../src/realtime/bus.js';
 import { connectRedis } from '../../src/realtime/redis.js';
-import { boot, connect, range, until } from '../helpers.js';
+import { boot, connect, until } from '../helpers.js';
 import { RedisStandIn } from '../redisStandIn.js';
 
 /*
@@ -91,14 +91,12 @@ describe('limits shared by two servers', () => {
 describe('while Redis is gone', () => {
   let fan;
   let viewer;
-  let from;
   const chats = (c) => c.all.filter((m) => m.type === 'chat').map((m) => m.message.text);
   beforeAll(async () => { await app.bowl(8); });
   beforeEach(async () => {
     fan = await app.fan('Farhan');
     viewer = app.ws('matchId=demo');
     await until(() => viewer.all.some((m) => m.type === 'welcome'));
-    from = viewer.all[0].lastSeq;
     await down();
   });
   afterEach(async () => { viewer.close(); if (!redis.server.listening) await up(); });
@@ -113,13 +111,6 @@ describe('while Redis is gone', () => {
     const { match } = (await app.api.get('/api/matches/demo')).body;
     expect((await app.api.post('/api/matches/demo/predictions').set(fan.auth).send({ ...match.nextPrediction, bucket: '6-10' })).status).toBeLessThan(300);
     expect((await app.api.post('/api/matches/demo/ask').set(fan.auth).send({ question: 'what is the score' })).status).toBe(200);
-  });
-
-  it('balls bowled by the other server still arrive within a second, once each and in order', async () => {
-    for (let i = 0; i < 6; i += 1) { await other.matches.bowl('demo'); await wait(40); }
-    await until(() => viewer.balls.length === 6, 3000);
-    expect(viewer.seqs).toEqual(range(from + 1, from + 6));
-    expect(Math.max(...viewer.balls.map((b) => b.receivedAt - b.ts))).toBeLessThan(1000);
   });
 
   it('what people said on the other server arrives when Redis is back, and nothing arrives twice', async () => {

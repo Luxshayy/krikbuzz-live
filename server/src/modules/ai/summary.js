@@ -22,7 +22,7 @@ export class SummaryService {
     Object.assign(this, { ai, bus, log });
   }
 
-  async run(matchId, teams) {
+  async run(matchId, teams, { ai = true } = {}) {
     const rec = await InningsRecord.findOne({ matchId, summary: null }).sort({ seq: 1 }).lean();
     if (!rec) return false;
     const { card } = rec;
@@ -30,7 +30,7 @@ export class SummaryService {
     const headlineFact = `${card.team} finished on ${card.runs}/${card.wickets} from ${formatOvers(card.legalBalls)} overs.${rec.result ? ` ${rec.result.text}.` : ''}`;
     let texts = [headlineFact, ...facts];
     let source = 'auto';
-    if (this.ai.available) {
+    if (ai && this.ai.spare) {
       try {
         const out = await this.ai.generateJson({
           system: 'Reword each cricket fact as one vivid sentence for an innings summary. Return the same number of sentences in the same order. Keep every number and name exactly. Add no new number, name or claim.',

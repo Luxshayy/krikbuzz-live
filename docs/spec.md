@@ -31,9 +31,9 @@ This is the master directive with the 12 agreed corrections applied. **Where any
 7. API, simulator and jobs run as one service by default; `ROLE=web` / `ROLE=worker` splits them.
 8. The committed ball log is the outbox. Balls publish straight after commit; the hub polls the log to recover anything missed.
 9. No BullMQ. Redis is optional and only needed for more than one instance.
-10. Commentary is generated in small batches, one line per ball. Fallback lines are built from the ball and marked `auto`.
+10. Commentary is generated in small batches, one line per ball. Fallback lines are built from the ball and marked `auto`. They are also used while nobody is watching, and once 70% of the day's AI requests are gone.
 11. Every number and name in an AI answer is checked against stored facts; a mismatch falls back to the computed sentence.
-12. Ball history is never deleted. Growth is documented in `deployment.md`.
+12. Ball history is kept for `KEEP_DAYS`, 2 unless set, because a match that never ends would fill a free database in a week. `0` keeps everything. (Until 26 December 2026 nothing was deleted.)
 
 ## Decisions on ambiguous points
 

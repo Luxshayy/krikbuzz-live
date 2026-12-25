@@ -1,6 +1,6 @@
 # What is verified, and what is not
 
-Last checked 25 December 2026, on one Windows laptop with a local MongoDB 7. All 665 tests pass there: 498 unit and 167 against the running app. The newest results, with every defect found, are in the [evaluation report](evaluation/report.md).
+Last checked 26 December 2026, on one Windows laptop with a local MongoDB 7. All 693 tests pass there: 500 unit and 193 against the running app. The newest results, with every defect found, are in the [evaluation report](evaluation/report.md).
 The version before the interface polish, `d74fc69` with 247 tests, also passed on GitHub's Linux runner.
 
 ## Tested against the real app and a real MongoDB
@@ -10,9 +10,10 @@ The version before the interface polish, `d74fc69` with 247 tests, also passed o
 | Auth, roles, every contract route | `contract.test.js` |
 | Scoring rules, plus 200 full random matches that must add up | `engine.test.js` |
 | 2,500 random matches against a second scorer written separately, and the stored balls against the stored card | `scorebook.test.js`, `community-scorebook.test.js`, `integrity.test.js` |
-| Every route tried by the wrong person, nonsense in every field, mass sign-ups | `security.test.js` |
-| Many fans at once: predictions, points, ties, chat rooms, late AI answers, wicket alerts | `fans.test.js` |
+| Every route tried by the wrong person, nonsense in every field | `security.test.js` |
+| Many fans at once: predictions, points, ties, chat rooms, commentary, wicket alerts | `fans.test.js` |
 | Two servers while Redis works, stops, hangs and returns | `redis.test.js`, with a stand-in for Redis |
+| Every ball within a second while the AI is slow, forty people sign up, or Redis is gone | `delivery.test.js` |
 | Replay order, joining mid-commit, missed publishes, rival writers, `since=0` across loops | `realtime.test.js` |
 | Prediction locking, duplicates, scoring, voids | `game.test.js` |
 | Dying halfway through a ball, takeover by a standby, a stalled leader stepping down | `recovery.test.js` |

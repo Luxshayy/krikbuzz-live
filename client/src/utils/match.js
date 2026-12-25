@@ -34,6 +34,12 @@ export function atBreak(match, last) {
   return { ...match, innings: last.innings, score: last.score, crease: last.crease, firstInnings: null };
 }
 
+/**
+ * After a reconnect: true when the server can't carry on from our last ball. Its history
+ * was reset, or the balls we missed are older than it keeps.
+ */
+export const startOver = (welcome, last) => welcome.lastSeq < last || welcome.replayFrom > last;
+
 /** What goes inside a ball marker, and the words a screen reader hears. */
 export function mark(b) {
   if (b.wicket) return { text: 'W', kind: 'wicket', label: `Wicket, ${b.wicket.player}` };

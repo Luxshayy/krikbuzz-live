@@ -10,7 +10,7 @@ Errors look like `{"error":{"code":"over_locked","message":"..."}}`. Send the to
 | `GET /api/auth/me` | user | `{user}` |
 | `GET /api/matches` | public | `{matches}` |
 | `GET /api/matches/:id` | public | `{match}` with the full scorecard |
-| `GET /api/matches/:id/balls?since=<seq>` | public | `{balls}`: every ball after `seq`, ascending, uncapped. `since=0`, or leaving it out, is the full history |
+| `GET /api/matches/:id/balls?since=<seq>` | public | `{balls}`: every ball after `seq`, ascending, uncapped. `since=0`, or leaving it out, is the whole history, as far back as it is kept (`KEEP_DAYS`, 2 days). If the ball after `seq` is already deleted, it starts at the oldest one left |
 | `GET /api/matches/:id/feed?scope=recent\|loop` | public | `{balls}`, bounded, for the web app: the latest 120, or the current loop |
 | `GET /api/matches/:id/summaries` | public | The last four innings summaries |
 | `POST /api/matches/:id/predictions` | user | 201; 409 `over_locked` or `already_predicted`; 400 invalid |
@@ -29,7 +29,9 @@ The matches are `demo` (a ball every 2.25 s) and `feature` (every 10 s, 18 s bet
 
 ## WebSocket: `/ws?matchId=demo&since=<seq>`
 
-No token and no acknowledgements. `since=0` replays every ball ever bowled. Leave `since` out to start with the next ball.
+No token and no acknowledgements. `since=0` replays every ball that is kept. Leave `since` out to start with the next ball.
+
+The first ball after `welcome` is always `replayFrom + 1`. If `replayFrom` is higher than the `since` you sent, the balls in between are deleted: load the match again instead of carrying on.
 
 | `type` | When |
 |---|---|

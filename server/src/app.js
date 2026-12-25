@@ -53,10 +53,10 @@ export function createApp({ env, log, auth, limiter, matches, predictions, chat,
 
   api.get('/:id', async (req, res) => res.json({ match: publicMatchDetail(await getMatch(req.params.id)) }));
 
-  // The contract: every ball after `since`, with no cap. Since 0 is the whole history.
+  // The contract: every ball after `since`, with no cap. Since 0 is the whole history, as far back as it is kept.
   api.get('/:id/balls', async (req, res) => {
     const match = await getMatch(req.params.id);
-    const { since } = parse(ballsQuery, req.query);
+    const since = Math.max(parse(ballsQuery, req.query).since, match.cleared?.upTo ?? 0);
     async function* body() {
       yield '{"balls":[';
       for (let cursor = since; ;) {
@@ -141,7 +141,7 @@ export function createApp({ env, log, auth, limiter, matches, predictions, chat,
   app.get('/api/admin/status', auth.admin, async (_req, res) => {
     const match = await getMatch('demo');
     res.json({
-      match: publicMatch(match), viewers: hub?.viewers('demo') ?? 0, storedBalls: match.seq,
+      match: publicMatch(match), viewers: hub?.viewers('demo') ?? 0, storedBalls: match.seq - (match.cleared?.upTo ?? 0),
       uptimeSeconds: Math.round(process.uptime()), memoryMb: Math.round(process.memoryUsage().rss / 1e6), ...status(),
     });
   });

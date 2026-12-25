@@ -106,6 +106,24 @@ The script itself had two faults, now fixed. It counted the balls of both matche
 
 Everything arrived in order. When it was busier still, nobody finished within the 90 seconds the script allowed, and the script reported "0 ms" instead of a failure. It now waits 5 minutes and fails if anybody is left. The code from before this phase took the same time under the same load.
 
+## Days of balls in a small database
+
+`npm run load:storage` writes 5 days of both matches at their real pace and size, and runs the real clean-up every 10 minutes of that time.
+
+| Day | Balls bowled | Balls kept | Data and indexes |
+|---|---|---|---|
+| 1 | 46,056 | 46,056 | 69 MB |
+| 2 | 92,112 | 92,112 | 139 MB |
+| 3 | 138,162 | 92,426 | 140 MB |
+| 4 | 184,212 | 92,420 | 142 MB |
+| 5 | 230,262 | 92,421 | 142 MB |
+
+No ball was missing between the oldest one kept and the latest.
+
+At first this check failed: the indexes kept growing. MongoDB frees the space of deleted entries 5 minutes later, and here 5 days pass in under a minute, so nothing was ever freed. The check now switches that delay off. In real life it passes between two clean-ups. We have not watched a database for days in real time, or on Atlas.
+
+**While people watch.** On a real server with 40,000 old balls, 5,000 were deleted while 20 fans watched. The next ball came 2.2 s after the one before, as always. Delivery took 14 ms (median) and 75 ms at most. Nobody missed a ball or got one twice, and the contract check passed 32 of 32 meanwhile.
+
 ## Paying out points
 
 Paying everyone who predicted an over took 93 ms for 50 predictions, 195 ms for 1,000 and 1,837 ms for 10,000.

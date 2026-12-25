@@ -52,7 +52,7 @@ export function startCommunity({ env, log, auth, limiter, redis, dbName, mainAi,
     c.live = new CommunityLive({ service: c.service, auth, bus, log });
     c.on = communityRouter({ service: c.service, auth, limiter, ask: new CommunityAsk({ service: c.service }) });
     // An AI of its own, so a limit it runs into never pauses the main matches' AI.
-    c.commentary = new CommunityCommentary({ service: c.service, ai: new AiProvider(env, { log, call: aiCall }), main: mainAi, log });
+    c.commentary = new CommunityCommentary({ service: c.service, ai: new AiProvider(env, { log, call: aiCall, use: mainAi.use }), main: mainAi, log });
     c.commentary.start();
     sweeper = setInterval(() => c.service.closeForgotten().catch((err) => log.warn({ err: err.message }, 'could not look for forgotten matches')), 600_000);
     sweeper.unref();

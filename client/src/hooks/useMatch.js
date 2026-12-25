@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { api } from '../services/api.js';
-import { applyBall, atBreak } from '../utils/match.js';
+import { applyBall, atBreak, startOver } from '../utils/match.js';
 
 const FEED = 300;
 const cacheKey = (id) => `krikbuzz.match.${id}`;
@@ -92,7 +92,7 @@ export function useMatch(id) {
         const m = JSON.parse(event.data);
         watchSilence();
         if (m.type === 'welcome') {
-          if (m.lastSeq < last.current) { loaded = false; socket.close(); return; } // the server's history was reset, so start over
+          if (startOver(m, last.current)) { loaded = false; socket.close(); return; }
           tries = 0;
           dispatch({ patch: { status: 'live', liveFrom: m.lastSeq } });
         } else if (m.type === 'ball') {

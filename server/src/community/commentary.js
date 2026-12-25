@@ -119,7 +119,7 @@ const LATE = 180_000; // a line for a ball bowled longer ago than this isn't wor
 const BATCH = 12;
 
 export class CommunityCommentary {
-  /** `ai` is for friendly matches only. `main` is the main matches' AI, looked at but never used. */
+  /** `ai` is for friendly matches only, though it counts towards the same day. `main` is the main matches' AI, looked at but never used. */
   constructor({ service, ai, main, log, now = Date.now }) {
     Object.assign(this, { service, ai, main, log, now });
     this.waiting = new Map(); // "match ball" -> when it may be written about
@@ -146,7 +146,7 @@ export class CommunityCommentary {
     for (const [k, at] of this.waiting) if (now - at > LATE) this.waiting.delete(k);
     const today = new Date(now).toISOString().slice(0, 10);
     if (this.day.on !== today) this.day = { on: today, used: 0 };
-    if (!this.main.available || !this.ai.available || this.day.used >= SETTINGS.aiPerDay) return 0;
+    if (!this.main.available || !this.ai.spare || this.day.used >= SETTINGS.aiPerDay) return 0;
     const due = [...this.waiting].filter(([, at]) => at <= now).map(([k]) => k.split(' '));
     if (!due.length) return 0;
     const [id] = due[0];

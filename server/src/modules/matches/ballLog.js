@@ -38,8 +38,14 @@ export class ReplayCache {
     this.pages = new Map();
   }
 
-  /** Encoded balls after `after` up to `upTo`: at most one page, as [{ seq, raw }]. */
+  /** Encoded balls after `after` up to `upTo`: at most one page, as [{ seq, raw }]. Throws rather than skip a ball. */
   async read(matchId, after, upTo) {
+    const rows = await this.#page(matchId, after, upTo);
+    if (after < upTo && rows.at(-1)?.seq !== after + rows.length) throw new Error(`ball log has a gap after ${after}`);
+    return rows;
+  }
+
+  async #page(matchId, after, upTo) {
     const index = Math.floor(after / PAGE);
     const start = index * PAGE;
     if (start + PAGE > upTo - SETTLED) return encode(await readBalls(matchId, after, { upTo, limit: PAGE }));

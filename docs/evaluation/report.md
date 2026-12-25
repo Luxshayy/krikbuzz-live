@@ -68,7 +68,7 @@ Ask the Match also learned the required rate, recent balls and both totals. The 
 | **A question for you.** On the winning ball, the main match counts every run: needing 1 and running 3 scores 3, and a run-out after the winning run still counts as a wicket. Law 16.6 stops at the winning run, unless the ball reaches the boundary. The winner is always right, but the margin can be off by a wicket. Friendly matches already follow the law | Low | Not changed, because scoring rules were not to be changed silently |
 | When the bowling server is killed on an overloaded machine, the next ball can take over 3 s (4.1 s at worst). No ball is lost. Not new | Low | Use a host with processor time to spare. A faster beat didn't cure it |
 | Real Redis | Medium, only for two servers | One command once there is one: see [load tests](load-tests.md) |
-| The free Gemini key failed 14 of 83 requests | Medium | A paid key, if AI wording matters to the grade |
+| The free Gemini key failed 14 of 83 requests, and allows 500 a day | Medium | Commentary now stops at 350, so chat checks and Ask keep the rest. That is about an hour of AI commentary a day. A paid key, if AI wording matters to the grade |
 | Not tested: Safari, Firefox, real phones, a screen reader | Medium | A real phone first |
 
 **Accepted limits**
@@ -81,11 +81,13 @@ Ask the Match also learned the required rate, recent balls and both totals. The 
 
 ## Tests
 
-`npm test`: **665 passed, 0 failed, 0 skipped**, in about 70 s on a quiet laptop. There were 447 at the start. `npm run check:contract`: 32 of 32 on the final build.
+`npm test`: **693 passed, 0 failed, 0 skipped**, in about 70 s on a quiet laptop and 160 s on a busy one. There were 447 at the start. `npm run check:contract`: 32 of 32 on the final build.
 
 Two load scripts were wrong too. The crash test had failed every time since the second match was added, because it counted both matches' balls, and nobody had run it. The replay test reported "0 ms" when nobody finished. Both are fixed.
 
 **The first run on GitHub had one failure**, 663 of 664. A run rate of exactly 8.025 came out as 8.03 in the app and 8.02 in our separate scorebook. The app was right: it is exact for every score up to 600 runs and 300 balls. The scorebook's rounding was corrected, and a test now compares the two at every score. A later run, on the pull request, failed on the commentary line sent twice, described above.
+
+**A third run on GitHub had one failure**, 692 of 693, while a second run of the same code passed. A ball took 1.8 s to reach the page, and the limit is 1 s. The time includes saving the ball, and the test ran beside others that were starting apps on the same database. Measured here: that raises the slowest save from 68 to 430 ms, while a saved ball still reaches the page within 3 ms. Holding up the database alone gives the same failure. This test and two like it now run after the rest, in `delivery.test.js`. Their limits are the same.
 
 **On an overloaded laptop some tests fail**, because they measure real time or run out of it. One late full run failed for that reason, and we didn't keep its messages. We then overloaded the laptop on purpose. That showed the shared-read defect above, two tests with too little time, one that confused a slow Redis with a missing one, and one stricter than the requirement. All are corrected. In the worst of three such runs, three live-feed tests still ran out of time.
 
@@ -94,12 +96,13 @@ The first full run had one failure of another kind. A new test sent 60 messages 
 | Area | Tests | Not covered |
 |---|---|---|
 | Scoring and data | 131 | |
-| Live feed, recovery, two servers | 33 | A real Redis, a real network |
-| Accounts and permissions | 56 | |
-| Predictions, chat, notifications | 18 | Delivery to a device |
-| AI | 243 | Other models, long use |
+| Live feed, recovery, two servers | 35 | A real Redis, a real network |
+| Clean-up of old balls | 14 | Days in real time, Atlas |
+| Accounts and permissions | 55 | |
+| Predictions, chat, notifications | 17 | Delivery to a device |
+| AI | 255 | Other models, long use |
 | Friendly matches, apart from scoring and AI | 74 | |
-| Pages | 110 automatic, the rest by browser script | Browser scripts are not part of the project |
+| Pages | 112 automatic, the rest by browser script | Browser scripts are not part of the project |
 
 Counted by file, so some overlap: contract tests also cover chat and Ask.
 

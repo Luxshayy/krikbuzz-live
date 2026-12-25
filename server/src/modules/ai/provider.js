@@ -67,8 +67,10 @@ function openai({ AI_BASE_URL: base, AI_API_KEY: key, AI_MODEL: model }) {
 }
 
 export class AiProvider {
-  constructor(env, { log, call, now = Date.now } = {}) {
+  /** `use` counts the day's requests. Without it there is no limit. */
+  constructor(env, { log, call, use, now = Date.now } = {}) {
     this.log = log;
+    this.use = use;
     this.now = now;
     this.timeoutMs = env.AI_TIMEOUT_MS ?? 8000;
     this.call = call ?? { gemini, openai }[env.AI_PROVIDER]?.(env) ?? null;
@@ -84,10 +86,16 @@ export class AiProvider {
     return this.enabled && this.now() >= this.openUntil;
   }
 
+  /** For features that ask by themselves, all day: available, with enough left today for the people using chat and Ask. */
+  get spare() {
+    return this.available && (this.use?.spare ?? true);
+  }
+
   async generateJson({ system, prompt, schema, validate, timeoutMs = this.timeoutMs, retries = 0 }) {
     if (!this.available) throw new AiUnavailable('AI is not available');
     for (let attempt = 0; ; attempt += 1) {
       try {
+        this.use?.add();
         const text = await this.call({ system, prompt, schema, timeoutMs });
         const out = validate.parse(JSON.parse(strip(text ?? '')));
         this.failures = 0;

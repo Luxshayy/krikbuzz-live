@@ -11,6 +11,7 @@
     "load:realtime": "node tests/load/realtime.js",
     "load:cluster": "node tests/load/cluster.js",
     "load:replay": "node tests/load/replay.js",
+    "load:storage": "node tests/load/storage.js",
     "load:failover": "node tests/load/failover.js",
     "ai:eval": "node --env-file-if-exists=../.env tests/load/ai-eval.js"
   },
