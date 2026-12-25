@@ -83,11 +83,15 @@ export class MatchRunner {
   #jobs() {
     if (!this.leader) return;
     this.#job('settle', () => this.predictions.settle(this.matchId));
-    // Small batches while fans are watching; larger ones, so fewer AI calls, when nobody is.
+    // Small batches while fans are watching, larger ones when nobody is.
     // A slow match writes each ball's line at once: five balls there are most of a minute.
-    const batch = !this.hub || this.hub.viewers(this.matchId) ? (this.intervalMs > 5000 ? 1 : 5) : 24;
-    this.#job('commentary', () => this.commentary.run(this.matchId, this.teams, { batch }));
-    this.#job('summary', () => this.summaries.run(this.matchId, this.teams));
+    const watched = !this.hub || this.hub.viewers(this.matchId) > 0;
+    const batch = watched ? (this.intervalMs > 5000 ? 1 : 5) : 24;
+    // With nobody to read them our own lines will do, and the day's AI requests wait for
+    // visitors. With Redis, people may be watching through another server.
+    const ai = watched || Boolean(this.bus.sub);
+    this.#job('commentary', () => this.commentary.run(this.matchId, this.teams, { batch, ai }));
+    this.#job('summary', () => this.summaries.run(this.matchId, this.teams, { ai }));
     this.#job('cleanup', () => this.cleaner.run(this.matchId));
   }
 

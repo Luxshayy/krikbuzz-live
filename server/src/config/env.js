@@ -27,6 +27,7 @@ const schema = z.object({
   AI_BASE_URL: opt(z.string().optional()),
   AI_API_KEY: opt(z.string().optional()),
   AI_MODEL: opt(z.string().optional()),
+  AI_REQUESTS_PER_DAY: opt(z.coerce.number().int().min(0).default(500)), // the key's daily limit; 0 for none
   AI_TIMEOUT_MS: opt(z.coerce.number().int().default(8000)),
 });
 

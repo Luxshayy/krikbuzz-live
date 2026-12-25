@@ -32,7 +32,10 @@ A second instance uses more of all but storage. Traffic is the limit with the le
 
 - [ ] Create an API key in Google AI Studio. Put it in your local `.env` as `GEMINI_API_KEY`, never in a commit or a chat.
 - [ ] `npm run ai:eval` and read what it prints. It exits 2 if no key was found, and 1 if any check failed.
-- [ ] Look up your requests-per-day limit in AI Studio. Commentary makes about 320 calls an hour for each match that has fans watching. With nobody watching, `demo` makes 67. Chat adds one call a message, Ask up to two a question. If a limit is hit, the server log names it. Over the limit, the app falls back to non-AI text and retries later.
+- [ ] Look up your requests-per-day limit in AI Studio and set `AI_REQUESTS_PER_DAY` to it. It is 500 unless set, which is what the free key had on 26 December 2026; `0` means no limit. Commentary, innings summaries and friendly matches stop at 70% of it, and write our own lines from then on. The rest is kept for chat checks and Ask. If Google's limit is hit all the same, the server log names it, and those fall back too.
+- [ ] Give the live site a Google project of its own. The limit is per project, not per key, so a laptop on the same project uses up the same requests, and our count can't see that.
+
+While people watch, commentary makes about 320 requests an hour for each match. 70% of 500 therefore lasts a little over an hour of watching one match, or half an hour of both. With nobody watching there are no requests at all. Chat adds one a message, Ask up to three a question. The count starts again at midnight Pacific time, when Google's does.
 
 The default model is `gemini-3.5-flash-lite`, listed as stable with no shutdown date. We call `generateContent`, which is fully supported but which Google calls legacy. `GEMINI_MODEL` changes the model.
 

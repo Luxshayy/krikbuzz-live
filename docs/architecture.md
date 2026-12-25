@@ -71,6 +71,9 @@ It would, in about a week on a free one. So balls older than `KEEP_DAYS` are del
 
 The latest 1,000 balls stay whatever their age, so a match that stood still for days carries on. A reader so slow that balls disappear in front of it is cut off, never sent a list with a gap. A page left open for days loads the match again. Sizes are in [load-tests.md](evaluation/load-tests.md#days-of-balls-in-a-small-database).
 
+**What if the AI's free requests run out?**
+Commentary asks all day by itself, and used up a free key's 500 in a few hours, even with nobody there. That left chat with only the word filter, which misses abuse the AI catches. Now one count covers every feature and server. It is saved in the database, so a restart doesn't forget it. Commentary, summaries and friendly matches stop at 70% of the day's limit, and ask for nothing while nobody watches. Chat and Ask keep the rest. The count can't see another app that uses the same Google project.
+
 **How are duplicate sequence numbers prevented?**
 The unique index on `(matchId, seq)` lets one insert win, whoever tries. The loser finishes the winner's ball if needed, then bowls the next one. We raced two real servers for 720 balls and none was bowled twice.
 
@@ -110,7 +113,7 @@ A match is a set-up and a numbered list of events. One pure function turns that 
 
 The phone keeps its own queue, so scoring goes on without signal. The server checks permission, order and the rules, saves, then tells viewers.
 
-AI lines use a provider object of their own: 2 requests a minute and 150 a day for all friendly matches, and none while the main matches' AI is paused. The AI is never given a typed word. It writes `[batter]`, and names go in when the line is shown.
+AI lines use a provider object of their own: 2 requests a minute and 150 a day for all friendly matches, and none while the main matches' AI is paused or 70% of the day's requests are gone. The AI is never given a typed word. It writes `[batter]`, and names go in when the line is shown.
 
 ## Security
 

@@ -153,8 +153,8 @@ export class CommentaryService {
     this.stats = { ai: 0, auto: 0 };
   }
 
-  /** Write lines for the next uncommented balls. Runs beside the feed, never inside it. */
-  async run(matchId, teams, { batch = 6 } = {}) {
+  /** Write lines for the next uncommented balls. Runs beside the feed, never inside it. Without `ai`, our own lines. */
+  async run(matchId, teams, { batch = 6, ai = true } = {}) {
     const last = await Commentary.findOne({ matchId }).sort({ seq: -1 }).select('seq').lean();
     // Compare numbers first: this runs every second, and fetching balls just to
     // count them would use up a free Atlas cluster's transfer allowance.
@@ -165,7 +165,7 @@ export class CommentaryService {
     const useAi = balls.length <= 30;
     const chunk = balls.slice(0, useAi ? 24 : 120);
     const lines = new Map();
-    if (useAi && this.ai.available) {
+    if (useAi && ai && this.ai.spare) {
       try {
         const out = await this.ai.generateJson({
           ...commentaryRequest(chunk), retries: 1, timeoutMs: Math.max(20_000, this.ai.timeoutMs),

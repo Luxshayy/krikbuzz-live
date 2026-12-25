@@ -7,6 +7,7 @@ import { connectDb } from './database/models.js';
 import { AiProvider } from './modules/ai/provider.js';
 import { AskService } from './modules/ai/ask.js';
 import { CommentaryService } from './modules/ai/commentary.js';
+import { DailyUse } from './modules/ai/dailyUse.js';
 import { Moderator } from './modules/ai/moderation.js';
 import { SummaryService } from './modules/ai/summary.js';
 import { AuthService } from './modules/auth/auth.js';
@@ -29,7 +30,9 @@ export async function startRuntime({ env, log, dbName, redis, aiCall, runner: ru
   const bus = new Bus({ pub: redis?.pub, sub: redis?.sub, log });
   await bus.start();
   const limiter = redis ? new RedisRateLimiter(redis.pub) : new MemoryRateLimiter();
-  const ai = new AiProvider(env, { log, call: aiCall });
+  const use = new DailyUse({ limit: env.AI_REQUESTS_PER_DAY, log });
+  await use.load();
+  const ai = new AiProvider(env, { log, call: aiCall, use });
   const auth = new AuthService({ secret: env.JWT_SECRET, limiter });
   await auth.ensureAdmin(env.ADMIN_EMAIL, env.ADMIN_PASSWORD);
   const push = new PushService({ log, subject: env.PUBLIC_URL ?? env.RENDER_EXTERNAL_URL });
