@@ -51,8 +51,12 @@ r = await call('GET', '/matches');
 check('demo is listed and live', r.body.matches?.some((m) => m.id === 'demo' && m.status === 'live'));
 r = await call('GET', `${M}/balls?since=0`);
 const all = r.body.balls.map((b) => b.seq);
-check('since=0 returns every ball from 1', contiguous(all, 1), `${all.length} balls`);
-const mid = Math.floor(all.at(-1) / 2);
+// Balls older than KEEP_DAYS are deleted. The server says where its history starts, so a ball missing after that still fails.
+const probe = socket('&since=0');
+const { replayFrom } = (await until(() => probe.events.find((e) => e.type === 'welcome'), 10_000)) ?? {};
+probe.ws.terminate();
+check(`since=0 returns every ball from ${replayFrom ? `${replayFrom + 1}, the oldest one kept` : 1}`, contiguous(all, replayFrom + 1), `${all.length} balls`);
+const mid = Math.floor((all[0] + all.at(-1)) / 2);
 r = await call('GET', `${M}/balls?since=${mid}`);
 check('since=N starts at N+1', contiguous(r.body.balls.map((b) => b.seq), mid + 1));
 
@@ -63,7 +67,7 @@ await until(() => live.seqs.length >= 4, 15_000);
 const gaps = live.at.slice(1).map((t, i) => t - live.at[i]);
 check('a ball at least every 3 seconds', live.seqs.length >= 4 && Math.max(...gaps) <= 3000, `longest gap ${Math.max(...gaps)} ms`);
 await until(() => replay.seqs.at(-1) >= live.seqs.at(-1), 60_000);
-check('WebSocket since=0 replays all, then goes live, in order', contiguous(replay.seqs, 1) && replay.seqs.at(-1) >= live.seqs.at(-1), `${replay.seqs.length} balls`);
+check('WebSocket since=0 replays all, then goes live, in order', contiguous(replay.seqs, replayFrom + 1) && replay.seqs.at(-1) >= live.seqs.at(-1), `${replay.seqs.length} balls`);
 const last = live.seqs.at(-1);
 live.ws.terminate();
 await new Promise((ok) => { setTimeout(ok, 6000); });

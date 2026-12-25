@@ -20,6 +20,7 @@ const schema = z.object({
   BALL_INTERVAL_MS: opt(z.coerce.number().int().min(50).max(3000).default(2250)),
   SIMULATOR_BALL_INTERVAL_MS: opt(z.coerce.number().int().min(50).max(60_000).default(10_000)),
   SIMULATOR_OVER_BREAK_MS: opt(z.coerce.number().int().min(50).max(120_000).default(18_000)),
+  KEEP_DAYS: opt(z.coerce.number().min(0).default(2)), // balls older than this are deleted; 0 keeps them all
   AI_PROVIDER: opt(z.enum(['gemini', 'openai', 'none']).optional()),
   GEMINI_API_KEY: opt(z.string().optional()),
   GEMINI_MODEL: opt(z.string().default('gemini-3.5-flash-lite')),

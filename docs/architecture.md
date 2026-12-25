@@ -63,6 +63,14 @@ How a fan gets missed balls, how the AI is kept from inventing, and what breaks 
 **Can a huge replay slow the live match?**
 It did in our first version: 50 fans fetching a day of history delayed live balls by over 5 s. Now old pages are encoded once and shared, and only one replaying fan sends a chunk of 50 balls per event-loop turn. Results are in [verification.md](verification.md).
 
+**A match that never ends: doesn't the database fill up?**
+It would, in about a week on a free one. So balls older than `KEEP_DAYS` are deleted, with their commentary, scored overs and old innings cards. Accounts, points, predictions, chat and friendly matches stay. It goes in two steps, so no reader finds a hole:
+
+1. The match record says which balls are going (`cleared.upTo`). From then on every reader starts after them, and `welcome.replayFrom` says so.
+2. Ten minutes later they are deleted. The time is saved with the match, so a restart or a second server waits too.
+
+The latest 1,000 balls stay whatever their age, so a match that stood still for days carries on. A reader so slow that balls disappear in front of it is cut off, never sent a list with a gap. A page left open for days loads the match again. Sizes are in [load-tests.md](evaluation/load-tests.md#days-of-balls-in-a-small-database).
+
 **How are duplicate sequence numbers prevented?**
 The unique index on `(matchId, seq)` lets one insert win, whoever tries. The loser finishes the winner's ball if needed, then bowls the next one. We raced two real servers for 720 balls and none was bowled twice.
 

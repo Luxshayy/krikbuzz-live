@@ -16,6 +16,7 @@
     "check:contract": "node server/tests/load/contract.js",
     "ai:eval": "npm run ai:eval -w server",
     "load:replay": "npm run load:replay -w server",
+    "load:storage": "npm run load:storage -w server --",
     "load:failover": "npm run load:failover -w server"
   }
 }

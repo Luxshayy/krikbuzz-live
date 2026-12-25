@@ -15,6 +15,7 @@ const userSchema = new Schema({
 // The authoritative snapshot. `seq` is both the sequence watermark and the
 // compare-and-set version: only one writer can move it from N to N+1. `bowler` is
 // the simulator in charge and `beatAt` is when, by MongoDB's clock, a ball last landed.
+// Balls up to `cleared.upTo` are deleted, or about to be (see cleanup.js).
 const matchSchema = new Schema({
   _id: String,
   title: { type: String, required: true },
@@ -23,6 +24,7 @@ const matchSchema = new Schema({
   state: { type: Mixed, required: true },
   bowler: String,
   beatAt: Date,
+  cleared: { upTo: Number, at: Date },
 }, { ...opts, timestamps: true });
 
 // Immutable event log, and the outbox: anything here is published or recoverable.

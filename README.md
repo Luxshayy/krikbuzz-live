@@ -26,6 +26,7 @@ npm test                                        # unit, contract, realtime, game
 npm run load                                    # 50 fans, with a fifth dropped and reconnected
 npm run load -- https://your-app.onrender.com   # the same against a deployment
 npm run load:replay                             # 50 fans replay a day of history (2 to 3 minutes)
+npm run load:storage                            # 5 days of both matches: does the database stay small? (1 minute)
 npm run load:failover                           # two servers, the one bowling is killed 8 times
 npm run load:realtime                           # delays, reconnects, slow viewers, crowds, mass sign-ups (7 minutes)
 npm run load:cluster                            # two servers sharing Redis, and Redis going away

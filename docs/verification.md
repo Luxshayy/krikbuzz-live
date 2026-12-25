@@ -1,6 +1,6 @@
 # What is verified, and what is not
 
-Last checked 25 December 2026, on one Windows laptop with a local MongoDB 7. All 665 tests pass there: 498 unit and 167 against the running app. The newest results, with every defect found, are in the [evaluation report](evaluation/report.md).
+Last checked 26 December 2026, on one Windows laptop with a local MongoDB 7. All 681 tests pass there: 500 unit and 181 against the running app. The newest results, with every defect found, are in the [evaluation report](evaluation/report.md).
 The version before the interface polish, `d74fc69` with 247 tests, also passed on GitHub's Linux runner.
 
 ## Tested against the real app and a real MongoDB

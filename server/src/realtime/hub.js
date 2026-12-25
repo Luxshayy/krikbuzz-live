@@ -54,10 +54,11 @@ export class Hub {
   async #room(matchId) {
     let room = this.rooms.get(matchId);
     if (!room) {
-      room = { matchId, clients: new Set(), lastSeq: null, ring: [], told: new Set(), catching: null, shown: -1, emptySince: Date.now() };
+      room = { matchId, clients: new Set(), lastSeq: null, cleared: 0, ring: [], told: new Set(), catching: null, shown: -1, emptySince: Date.now() };
       room.ready = (async () => {
-        const m = await Match.findById(matchId).select('seq').lean();
+        const m = await Match.findById(matchId).select('seq cleared').lean();
         if (!m) return false;
+        room.cleared = m.cleared?.upTo ?? 0;
         const recent = await readBalls(matchId, Math.max(0, m.seq - RING_SIZE), { upTo: m.seq, limit: RING_SIZE });
         room.ring = recent.map((msg) => ({ msg, raw: JSON.stringify(msg) }));
         room.lastSeq = m.seq;
@@ -96,7 +97,8 @@ export class Hub {
       await this.#catchUp(room);
     }
     if (!Number.isFinite(since)) client.cursor = room.lastSeq;
-    else client.cursor = Math.min(Math.max(0, Math.floor(since)), room.lastSeq);
+    // Balls the clean-up has taken can't be replayed. `replayFrom` tells the fan where the history starts instead.
+    else client.cursor = Math.min(Math.max(room.cleared, Math.floor(since)), room.lastSeq);
     ws.send(JSON.stringify({ type: 'welcome', matchId: room.matchId, lastSeq: room.lastSeq, replayFrom: client.cursor }));
     return this.#replay(room, client);
   }
@@ -131,7 +133,6 @@ export class Hub {
       const page = first !== undefined && client.cursor >= first - 1
         ? room.ring.slice(client.cursor + 1 - first).map(({ msg, raw }) => ({ seq: msg.seq, raw }))
         : await this.replay.read(room.matchId, client.cursor, room.lastSeq);
-      if (!page.length) throw new Error(`ball log has a gap after ${client.cursor}`);
       for (let i = 0; i < page.length && ws.readyState === ws.OPEN; i += CHUNK) {
         for (const { seq, raw } of page.slice(i, i + CHUNK)) {
           ws.send(raw, { binary: false });
@@ -168,9 +169,12 @@ export class Hub {
       this.rooms.delete(room.matchId);
       return undefined;
     }
-    room.catching ??= Match.findById(room.matchId).select('seq').lean()
+    room.catching ??= Match.findById(room.matchId).select('seq cleared').lean()
       // A ball past match.seq isn't official yet: predictions on it are still open.
-      .then(({ seq }) => (seq > room.lastSeq ? readBalls(room.matchId, room.lastSeq, { upTo: seq }) : []))
+      .then(({ seq, cleared }) => {
+        room.cleared = cleared?.upTo ?? 0;
+        return seq > room.lastSeq ? readBalls(room.matchId, room.lastSeq, { upTo: seq }) : [];
+      })
       .then((balls) => balls.forEach((m) => this.#commit(room, m)))
       .catch((err) => this.log.warn({ err: err.message }, 'ball log poll failed'))
       .finally(() => { room.catching = null; });

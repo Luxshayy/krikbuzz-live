@@ -81,7 +81,7 @@ Ask the Match also learned the required rate, recent balls and both totals. The 
 
 ## Tests
 
-`npm test`: **665 passed, 0 failed, 0 skipped**, in about 70 s on a quiet laptop. There were 447 at the start. `npm run check:contract`: 32 of 32 on the final build.
+`npm test`: **681 passed, 0 failed, 0 skipped**, in about 70 s on a quiet laptop and 160 s on a busy one. There were 447 at the start. `npm run check:contract`: 32 of 32 on the final build.
 
 Two load scripts were wrong too. The crash test had failed every time since the second match was added, because it counted both matches' balls, and nobody had run it. The replay test reported "0 ms" when nobody finished. Both are fixed.
 
@@ -95,11 +95,12 @@ The first full run had one failure of another kind. A new test sent 60 messages 
 |---|---|---|
 | Scoring and data | 131 | |
 | Live feed, recovery, two servers | 33 | A real Redis, a real network |
+| Clean-up of old balls | 14 | Days in real time, Atlas |
 | Accounts and permissions | 56 | |
 | Predictions, chat, notifications | 18 | Delivery to a device |
 | AI | 243 | Other models, long use |
 | Friendly matches, apart from scoring and AI | 74 | |
-| Pages | 110 automatic, the rest by browser script | Browser scripts are not part of the project |
+| Pages | 112 automatic, the rest by browser script | Browser scripts are not part of the project |
 
 Counted by file, so some overlap: contract tests also cover chat and Ask.
 

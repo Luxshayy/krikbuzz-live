@@ -27,7 +27,7 @@ function simulator(intervalMs, options) {
   const idle = async () => {};
   const bus = new Bus({ log });
   const matches = new MatchService({ bus, log });
-  const jobs = { predictions: { settle: idle }, commentary: { run: idle }, summaries: { run: idle }, push: { onBall: idle } };
+  const jobs = { predictions: { settle: idle }, commentary: { run: idle }, summaries: { run: idle }, cleaner: { run: idle }, push: { onBall: idle } };
   return new MatchRunner({ ...jobs, matches, bus, log, intervalMs, ...options });
 }
 
