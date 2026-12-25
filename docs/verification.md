@@ -43,6 +43,23 @@ Checked in Microsoft Edge, headless, on the production build with a throwaway da
 
 With a real Gemini key, 118 of the last 120 commentary lines on the page were labelled as written by the AI.
 
+### After the redesign (25 December 2026)
+
+The table above is from the polish that came first. These were run again on the redesigned build, the same way. No server, shared or data code changed.
+
+| Check | Result |
+|---|---|
+| 11 main and 17 community pages at 320, 360, 375, 390, 414, 430, 768, 1024, 1366, 1920 and 2560 px | Nothing sticks out, is cut off or is covered, and no control is too small |
+| The longest names and scores at 7 phone widths | None cut. Every batter and dismissal in the scorecard takes one line |
+| Every page in both themes | Looked at one by one, with menus, dialogs, scoring sheets, the toss, loading, empty, offline and finished states |
+| Movement while loading, and during play | Layout shift at most 0.007 and 0.003 |
+| Themes, keyboard, reduced motion, announcements | As before |
+| Real actions, the toss, scoring by keyboard and with no signal, hiding a reported match | As before |
+| Drawing, phone size, processor slowed 4 times, old and new build in turn, four pairs | Slow frames 0.6 to 5.9% before, 1.0 to 8.6% after: no clear difference. Work per second is about the same |
+| Download, gzipped | First load: JavaScript 125 KB, styles 12 KB. Community pages add 7 KB of styles once opened |
+
+Not run again: the sweep of 644 scroll positions, the memory rounds and real Gemini.
+
 ## Community matches (25 December 2026)
 
 Checked in Microsoft Edge, headless, on the production build with a throwaway database.

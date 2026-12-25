@@ -1,6 +1,6 @@
 # Interface: audit and design system
 
-What the interface looked like before the polish of 25 December 2026, what changed and why, and the system every page now uses. The animation has [its own page](animation.md).
+How the interface got here, and the system every page now uses. There were two rounds on 25 December 2026: a polish that fixed how pages work (the audit below), then a redesign that gave them their look. The animation has [its own page](animation.md).
 
 ## Audit
 
@@ -12,7 +12,7 @@ Every page and match section of `d74fc69`, at 320 to 1920 px, read next to its c
 - Ball markers that say what happened by shape and text as well as colour.
 - The animated ground, its timings, and the call on it.
 - Real tabs with arrow keys, the offline scorecard, reduced motion, plain wording.
-- Midnight and lime, and the tagline.
+- The tagline.
 
 ### Needed work
 
@@ -45,6 +45,16 @@ The header, home page, match page layout, scorecard, prediction card, leaderboar
 
 Light is a day match. Dark is the same match under floodlights. The page and the animated ground change together, so neither theme is a tint of the other.
 
+**What stands on the ground keeps its own colour.** The scoreboard, the score that follows you down the page, the scorer's board, the wagon wheel and the toss are the same deep green in both themes. By day they stand out against a pale page, as a real scoreboard does. By night the page joins them.
+
+What makes it look like cricket and not like a dashboard:
+
+- **Number plates.** The score hangs on the board one plate per digit, like a scoreboard changed by hand.
+- **Sign writing.** Titles use the heavy condensed cut of the score typeface.
+- **Crests.** Each team has a cap badge with its letters, so a team is never told by colour alone.
+- **The over strip.** A bar for each over with a red cap where a wicket fell, on the main board and on friendly matches.
+- **Stumps** with a flying bail stand in empty lists and on missing pages.
+
 The accent is the grass: deep green by day, lime at night. It marks what is live, what is chosen, and the thing to press. Nothing else uses it.
 
 ## Tokens
@@ -53,20 +63,24 @@ The accent is the grass: deep green by day, lime at night. It marks what is live
 
 | Group | Tokens | Day | Night |
 |---|---|---|---|
-| Background | `--bg`, `--bg-2` | `#edf1f3`, `#e3e9eb` | `#0b131b`, `#101821` |
-| Surface, elevated | `--surface`, `--elevated` | `#fbfdfd`, `#ffffff` | `#141d27`, `#1b2531` |
-| Text | `--text`, `--text-2`, `--text-3` | `#141f2b`, `#414f5c`, `#52616e` | `#f3f6f8`, `#bec9d3`, `#9eabb8` |
-| Lines | `--divider`, `--border` | `#d8dee1`, `#7e8b95` | `#26303c`, `#617284` |
-| Accent, live, success | `--accent`, `--live`, `--success` | `#1f6238` | `#c9ec4c` |
+| Background | `--bg`, `--bg-2` | `#ecf1ed`, `#e1e9e3` | `#0a1813`, `#0e1f19` |
+| Surface, elevated | `--surface`, `--elevated` | `#ffffff` | `#12261f`, `#182f27` |
+| Text | `--text`, `--text-2`, `--text-3` | `#0e1c17`, `#3b4c45`, `#50625a` | `#f4f8f3`, `#bfcdc5`, `#a0b3a9` |
+| Lines | `--divider`, `--border` | `#d3ded7`, `#6f8176` | `#213c32`, `#6e897b` |
+| Accent, live, success | `--accent`, `--live`, `--success` | `#0f6038` | `#c9ee5b` |
 | Warning | `--warning` | `#875306` | `#fabd4b` |
-| Error, danger | `--error` | `#b72427` | `#fe8580` |
+| Error, danger | `--error` | `#b72427` | `#ff8f89` |
 | What a ball did | `--o-run`, `--o-four`, `--o-six`, `--o-wicket`, `--o-extra` | own background and text colour each | |
+| Number plates, mown grass | `--plate`, `--grass`, `--grass-2` | grass is the same in both | |
 
-- **Text:** 13, 15, 16, 19 and 24 px. Figures in tables, scores and clocks are equal width.
+- **Text:** 13, 15, 16, 19 and 26 px to read, and a page title of 36 to 52 px. Figures in tables, scores and clocks are equal width.
 - **Space:** 4, 8, 12, 16, 24 and 32 px.
-- **Corners:** 5 px for tags, 8 for controls, 14 for surfaces.
+- **Corners:** 4 px for tags, 8 for controls, 12 for surfaces.
+- **Depth:** three shadows. By night a lit top edge does the work, since shadows don't show.
 - **Movement:** 0.14 s for hover and press, 0.22 s for things that open or slide. None of it runs with reduced motion.
 - **Team colours** come from the server and are toned by `.team` to stand out from the page by at least 3:1.
+
+The build settles `light-dark()` where a colour is declared, not where it is used. So the colours are declared again on every surface that is always green: the list at the top of `tokens.css`. A new one must be added there, or it will show day colours at noon.
 
 ## Themes
 
@@ -78,16 +92,19 @@ The accent is the grass: deep green by day, lime at night. It marks what is live
 
 | File | What is in it |
 |---|---|
-| `components/ui.jsx` | Button, IconButton with a tooltip, Tag, Segmented, BallMark, Notice, Problem, Skeleton |
+| `components/ui.jsx` | PageHead, Button, IconButton with a tooltip, Tag, Segmented, BallMark, OverStrip, Notice, Problem, Skeleton, CardsLoading |
 | `components/Dialogs.jsx` | Dialog (the browser's own `<dialog>`), Field with hint and error, ConfirmDialog, LoginDialog |
-| `components/Header.jsx`, `Tabs.jsx`, `Toasts.jsx`, `icons.jsx` | Menus, tabs, short messages, one icon set |
+| `components/Header.jsx`, `Tabs.jsx`, `Toasts.jsx`, `icons.jsx` | Navigation and menus, tabs, short messages, one icon set, Crest and Stumps |
+| `community/parts.jsx`, `sheets.jsx`, `Wheel.jsx`, `Toss.jsx` | Match card, choices and pop-up sheets for scoring, the wagon wheel, the coin |
 
-Layouts change at 704 px (two columns, floating board) and 1040 px (chat stays open beside the match). The scoreboard answers to its own width, so the home page and match page share it.
+Layouts change at 704 px (two columns, floating board) and 1040 px (chat stays open beside the match). The scoreboard answers to its own width, so the home page, the match page and friendly matches share it.
+
+On the scoring screen speed comes first: the keys are plain, large and always in the same place, nothing animates, and the board takes whatever height is left over.
 
 ## Rules for new work
 
 1. Use a token. If none fits, question the design before adding one.
-2. Cards are for things you act on: a prediction, a match, a form. Lists and tables sit on the page.
+2. On a phone, cards are for things you act on: a prediction, a match, a form. Lists and tables sit on the page. From 704 px each section gets a sheet of its own.
 3. Colour is never the only sign.
 4. Only wickets get a background in the commentary.
 5. Loading states take the size of what replaces them, so nothing jumps.
