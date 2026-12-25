@@ -1,8 +1,8 @@
 import net from 'node:net';
 import jwt from 'jsonwebtoken';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Ball, ChatMessage, Match, Prediction, PushSubscription, User } from '../../src/database/models.js';
-import { boot, connect, range, until } from '../helpers.js';
+import { Ball, ChatMessage, Prediction, PushSubscription, User } from '../../src/database/models.js';
+import { boot, connect } from '../helpers.js';
 
 /* Things a hostile visitor would try, against the real app. */
 let t;
@@ -173,20 +173,6 @@ describe('what gets out', () => {
 });
 
 describe('floods', () => {
-  it('forty people signing up at the same moment don’t hold up a ball', async () => {
-    const viewers = range(1, 20).map(() => t.ws('matchId=demo'));
-    await until(() => viewers.every((v) => v.all.length));
-    let done = false;
-    const signups = Promise.all(range(1, 40).map((i) => t.api.post('/api/auth/signup').send({ email: `flood${i}@test.example`, password: 'secret123', name: `Flood ${i}` }))).then((r) => { done = true; return r; });
-    let balls = 0;
-    while (!done) { await t.bowl(1); balls += 1; await new Promise((r) => { setTimeout(r, 40); }); }
-    expect((await signups).every((r) => r.status === 201)).toBe(true);
-    const { seq } = await Match.findById('demo').lean();
-    await until(() => viewers.every((v) => v.seqs.at(-1) === seq));
-    expect(balls).toBeGreaterThan(3);
-    expect(Math.max(...viewers.flatMap((v) => v.balls.map((b) => b.receivedAt - b.ts)))).toBeLessThan(1000); // the most a ball may take
-    viewers.forEach((v) => v.close());
-  });
   it('one person can’t fill the list of phones to notify', async () => {
     const sub = (i) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${i}`, keys: { p256dh: 'a', auth: 'b' } });
     const codes = [];

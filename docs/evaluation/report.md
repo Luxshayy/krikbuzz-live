@@ -87,6 +87,8 @@ Two load scripts were wrong too. The crash test had failed every time since the 
 
 **The first run on GitHub had one failure**, 663 of 664. A run rate of exactly 8.025 came out as 8.03 in the app and 8.02 in our separate scorebook. The app was right: it is exact for every score up to 600 runs and 300 balls. The scorebook's rounding was corrected, and a test now compares the two at every score. A later run, on the pull request, failed on the commentary line sent twice, described above.
 
+**A third run on GitHub had one failure**, 692 of 693, while a second run of the same code passed. A ball took 1.8 s to reach the page, and the limit is 1 s. The time includes saving the ball, and the test ran beside others that were starting apps on the same database. Measured here: that raises the slowest save from 68 to 430 ms, while a saved ball still reaches the page within 3 ms. Holding up the database alone gives the same failure. This test and two like it now run after the rest, in `delivery.test.js`. Their limits are the same.
+
 **On an overloaded laptop some tests fail**, because they measure real time or run out of it. One late full run failed for that reason, and we didn't keep its messages. We then overloaded the laptop on purpose. That showed the shared-read defect above, two tests with too little time, one that confused a slow Redis with a missing one, and one stricter than the requirement. All are corrected. In the worst of three such runs, three live-feed tests still ran out of time.
 
 The first full run had one failure of another kind. A new test sent 60 messages with the same id, and the server now rightly drops repeats. The test was corrected, and it does fail when the server's limit is taken out.
@@ -94,10 +96,10 @@ The first full run had one failure of another kind. A new test sent 60 messages 
 | Area | Tests | Not covered |
 |---|---|---|
 | Scoring and data | 131 | |
-| Live feed, recovery, two servers | 33 | A real Redis, a real network |
+| Live feed, recovery, two servers | 35 | A real Redis, a real network |
 | Clean-up of old balls | 14 | Days in real time, Atlas |
-| Accounts and permissions | 56 | |
-| Predictions, chat, notifications | 18 | Delivery to a device |
+| Accounts and permissions | 55 | |
+| Predictions, chat, notifications | 17 | Delivery to a device |
 | AI | 255 | Other models, long use |
 | Friendly matches, apart from scoring and AI | 74 | |
 | Pages | 112 automatic, the rest by browser script | Browser scripts are not part of the project |
