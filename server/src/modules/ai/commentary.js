@@ -70,6 +70,7 @@ const CLAIMS = [
   [/\b(wicket falls|gone|departs|dismissed|is out|bowled him|caught|lbw|stumped)\b/i, (b) => Boolean(b.wicket)],
   [/\b(dot ball|no run)\b/i, (b) => b.runs === 0],
   [/\b(caught and bowled|c ?(&|and) ?b)\b/i, (b) => /^c & b/.test(b.wicket?.text ?? '')],
+  [/\bhit[- ]wicket\b/i, (b) => b.wicket?.type === 'hit wicket'],
   [/\b(caught|catch)\b/i, (b) => b.wicket?.type === 'caught'],
   [/\b(lbw|leg before)\b/i, (b) => b.wicket?.type === 'lbw'],
   [/\bstump(ed|ing)\b/i, (b) => b.wicket?.type === 'stumped'],

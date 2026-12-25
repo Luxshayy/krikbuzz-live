@@ -1,28 +1,34 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { api } from '../services/api.js';
-import { applyBall } from '../utils/match.js';
+import { applyBall, atBreak } from '../utils/match.js';
 
 const FEED = 300;
 const cacheKey = (id) => `krikbuzz.match.${id}`;
 const readCache = (id) => { try { return JSON.parse(localStorage.getItem(cacheKey(id))); } catch { return null; } };
 
-const init = { match: null, balls: [], status: 'connecting', viewers: null, error: null, savedAt: null, chat: [], leaderboard: null, settled: null, summary: null };
+// `trail` is the match after each of the last few balls, so the stage can hold the score until a result is clear.
+// `liveFrom` is the server's latest ball when we connected: anything after it was bowled while we watched.
+const init = { match: null, balls: [], trail: [], liveFrom: Infinity, status: 'connecting', viewers: null, error: null, savedAt: null, chat: [], chatState: 'loading', settled: null, summaries: [] };
 
 function reduce(s, a) {
   switch (a.type) {
     case 'cache': return s.match ? s : { ...s, match: a.match, balls: a.balls, savedAt: a.savedAt };
     case 'load': {
       const balls = a.balls ?? s.balls;
-      return { ...s, balls, match: balls.reduce(applyBall, a.match), error: null, savedAt: null };
+      const match = atBreak(balls.reduce(applyBall, a.match), balls.at(-1));
+      return { ...s, balls, match, trail: [...s.trail.filter((x) => x.seq < match.seq), match].slice(-4), error: null, savedAt: null };
     }
     case 'ball': {
       const last = s.balls.at(-1)?.seq ?? 0;
       if (a.ball.seq <= last) return s;
-      return { ...s, balls: [...s.balls, a.ball].slice(-FEED), match: applyBall(s.match, a.ball) };
+      const match = applyBall(s.match, a.ball);
+      return { ...s, balls: [...s.balls, a.ball].slice(-FEED), match, trail: [...s.trail.filter((x) => x.seq < match.seq), match].slice(-4) };
     }
     case 'commentary': return { ...s, balls: s.balls.map((b) => (b.seq === a.m.ballSeq ? { ...b, commentary: { text: a.m.text, source: a.m.source } } : b)) };
     case 'chat': return s.chat.some((m) => m.id === a.message.id) ? s : { ...s, chat: [...s.chat, a.message].slice(-200) };
-    case 'chatHistory': return { ...s, chat: a.messages };
+    case 'chatHistory': return { ...s, chat: a.messages, chatState: 'ready' };
+    case 'chatFailed': return s.chatState === 'ready' ? s : { ...s, chatState: 'failed' };
+    case 'summary': return { ...s, summaries: [a.summary, ...s.summaries.filter((x) => x.seq !== a.summary.seq)].slice(0, 4) };
     case 'status': return { ...s, status: a.status };
     case 'error': return { ...s, error: a.error };
     default: return { ...s, ...a.patch };
@@ -38,6 +44,7 @@ export function useMatch(id) {
   const [state, dispatch] = useReducer(reduce, init);
   const last = useRef(0);
   const reload = useRef(() => {});
+  const reloadChat = useRef(() => {});
 
   useEffect(() => {
     let ws;
@@ -60,7 +67,7 @@ export function useMatch(id) {
       tries += 1;
     };
 
-    const loadChat = () => api(`/matches/${id}/chat`).then((r) => !stopped && dispatch({ type: 'chatHistory', messages: r.messages })).catch(() => {});
+    const loadChat = () => api(`/matches/${id}/chat`).then((r) => !stopped && dispatch({ type: 'chatHistory', messages: r.messages })).catch(() => !stopped && dispatch({ type: 'chatFailed' }));
 
     const refresh = () => {
       clearTimeout(refreshTimer);
@@ -69,7 +76,11 @@ export function useMatch(id) {
 
     const watchSilence = () => {
       clearTimeout(silence);
-      silence = setTimeout(() => ws?.close(), 12_000); // a ball is due every 3 s, so 12 s means a dead link
+      // Quiet can be a break between overs, so ask before deciding the link is dead.
+      silence = setTimeout(() => {
+        if (ws?.readyState === 1) ws.send('{"type":"ping"}');
+        silence = setTimeout(() => ws?.close(), 5000);
+      }, 10_000);
     };
 
     function connect() {
@@ -83,18 +94,20 @@ export function useMatch(id) {
         if (m.type === 'welcome') {
           if (m.lastSeq < last.current) { loaded = false; socket.close(); return; } // the server's history was reset, so start over
           tries = 0;
-          dispatch({ type: 'status', status: 'live' });
+          dispatch({ patch: { status: 'live', liveFrom: m.lastSeq } });
         } else if (m.type === 'ball') {
           if (m.seq <= last.current) return;
           if (last.current && m.seq !== last.current + 1) { socket.close(); return; }
           last.current = m.seq;
           dispatch({ type: 'ball', ball: m });
-          if (m.overComplete || m.inningsComplete || m.wicket) refresh();
+          // Some things only the whole match has, such as finished stands and who is still to bat.
+          const opening = m.innings === 1 && m.label === '0.1';
+          if (m.overComplete || m.inningsComplete || m.wicket || opening) refresh();
         } else if (m.type === 'commentary') dispatch({ type: 'commentary', m });
         else if (m.type === 'chat') dispatch({ type: 'chat', message: m.message });
         else if (m.type === 'presence') dispatch({ patch: { viewers: m.viewers } });
-        else if (m.type === 'leaderboard') dispatch({ patch: { leaderboard: m.leaderboard, settled: m.settled } });
-        else if (m.type === 'innings_summary') dispatch({ patch: { summary: m.summary } });
+        else if (m.type === 'leaderboard') dispatch({ patch: { settled: m.settled } });
+        else if (m.type === 'innings_summary') dispatch({ type: 'summary', summary: m.summary });
       };
       socket.onclose = () => { if (socket === ws) { clearTimeout(silence); retry(); } };
     }
@@ -108,7 +121,7 @@ export function useMatch(id) {
         loaded = true;
         last.current = balls.at(-1)?.seq ?? 0;
         dispatch({ type: 'load', match, balls });
-        if (summaries[0]) dispatch({ patch: { summary: summaries[0] } });
+        dispatch({ patch: { summaries } });
         loadChat();
         connect();
       } catch (error) {
@@ -125,6 +138,7 @@ export function useMatch(id) {
     window.addEventListener('offline', offline);
     document.addEventListener('visibilitychange', visible);
     reload.current = () => { tries = 0; start(); };
+    reloadChat.current = loadChat;
     start();
     return () => {
       stopped = true;
@@ -146,5 +160,6 @@ export function useMatch(id) {
   }, [id, match, balls, savedAt]);
 
   const addChat = useCallback((message) => dispatch({ type: 'chat', message }), []);
-  return { ...state, addChat, retry: () => reload.current() };
+  const retryChat = useCallback(() => reloadChat.current(), []);
+  return { ...state, addChat, retryChat, retry: () => reload.current() };
 }

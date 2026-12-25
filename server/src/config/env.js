@@ -9,6 +9,7 @@ const schema = z.object({
   ROLE: opt(z.enum(['all', 'web', 'worker']).default('all')),
   LOG_LEVEL: opt(z.string().default('info')),
   MONGODB_URI: opt(z.string().optional()),
+  COMMUNITY_MONGODB_URI: opt(z.string().optional()), // friendly matches; without it they are off in production
   REDIS_URL: opt(z.string().optional()),
   JWT_SECRET: opt(z.string().optional()),
   ADMIN_EMAIL: opt(z.email().optional()),
@@ -17,6 +18,8 @@ const schema = z.object({
   PUBLIC_URL: opt(z.url().optional()),
   RENDER_EXTERNAL_URL: opt(z.url().optional()), // set by Render
   BALL_INTERVAL_MS: opt(z.coerce.number().int().min(50).max(3000).default(2250)),
+  SIMULATOR_BALL_INTERVAL_MS: opt(z.coerce.number().int().min(50).max(60_000).default(10_000)),
+  SIMULATOR_OVER_BREAK_MS: opt(z.coerce.number().int().min(50).max(120_000).default(18_000)),
   AI_PROVIDER: opt(z.enum(['gemini', 'openai', 'none']).optional()),
   GEMINI_API_KEY: opt(z.string().optional()),
   GEMINI_MODEL: opt(z.string().default('gemini-3.5-flash-lite')),

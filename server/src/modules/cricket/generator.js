@@ -6,6 +6,8 @@ const BASE = [
   ['wicket', 4.6], ['wide', 3.4], ['noball', 0.6], ['bye', 0.6], ['legbye', 1.6],
 ];
 
+const KEEPER = 2; // third in the batting order keeps wicket
+
 function pick(weighted, random) {
   let r = random() * weighted.reduce((s, [, w]) => s + w, 0);
   for (const [value, w] of weighted) if ((r -= w) < 0) return value;
@@ -26,7 +28,31 @@ function weightsFor(state) {
   });
 }
 
-export const OUTCOMES = BASE.map(([k]) => k);
+const DISMISSAL = [['caught', 57], ['bowled', 20], ['lbw', 11], ['run out', 7], ['stumped', 4], ['hit wicket', 1]];
+
+/** What an admin may ask for: any outcome, or one kind of wicket. */
+export const OUTCOMES = [...BASE, ...DISMISSAL].map(([k]) => k);
+
+/**
+ * How the ball was played, so every viewer sees the same shot. `angle` is degrees
+ * from straight back past the bowler, positive to the off side, 180 behind the wicket.
+ */
+function playFor(d, { random, keeper, bowler }) {
+  const hit = (air = false) => ({ contact: 'hit', angle: Math.round((random() + random() - 1) * 70), ...(air && { air }) });
+  const type = d.wicket?.type;
+  if (type === 'caught') {
+    if (d.wicket.fielder === bowler) return { contact: 'hit', angle: 0, air: true };
+    return d.wicket.fielder === keeper ? { contact: 'hit', angle: 180, air: true } : hit(true);
+  }
+  if (type === 'lbw' || d.legByes) return { contact: 'pad' };
+  if (type === 'run out') return hit();
+  if (type) return { contact: 'missed' };
+  if (d.batRuns) return hit(d.batRuns === 6 || (d.batRuns === 4 && random() < 0.3));
+  if (d.byes) return { contact: random() < 0.6 ? 'missed' : 'left' };
+  if (d.kind === 'wide') return { contact: 'left' };
+  const contact = pick([['blocked', 36], ['hit', 30], ['missed', 18], ['left', 10], ['pad', 6]], random);
+  return contact === 'hit' ? hit() : { contact };
+}
 
 /** Choose a realistic next delivery. `force` fixes the outcome for admin demos. */
 export function generateDelivery(state, { random = Math.random, force } = {}) {
@@ -41,8 +67,11 @@ export function generateDelivery(state, { random = Math.random, force } = {}) {
     d.bowlerId = fresh[Math.floor(random() * fresh.length)].id;
   }
   const fielders = teamOf(state, inn.bowlingId).players;
+  const keeper = fielders[KEEPER].name;
   const fielder = () => fielders[Math.floor(random() * fielders.length)].name;
-  const outcome = force ?? pick(weightsFor(state), random);
+  const chosen = force ?? pick(weightsFor(state), random);
+  const named = DISMISSAL.some(([k]) => k === chosen) ? chosen : null;
+  const outcome = named ? 'wicket' : chosen;
 
   switch (outcome) {
     case 'one': d.batRuns = 1; break;
@@ -55,8 +84,8 @@ export function generateDelivery(state, { random = Math.random, force } = {}) {
     case 'wide': d.kind = 'wide'; d.wideRuns = pick([[0, 9], [1, 1], [4, 0.5]], random); break;
     case 'noball': d.kind = 'noball'; d.batRuns = pick([[0, 4], [1, 4], [4, 1.5], [6, 1]], random); break;
     case 'wicket': {
-      const type = inn.freeHit ? 'run out' : pick([['caught', 58], ['bowled', 20], ['lbw', 11], ['run out', 7], ['stumped', 4]], random);
-      d.wicket = { type, fielder: type === 'stumped' ? fielders[2].name : fielder() };
+      const type = inn.freeHit ? 'run out' : named ?? pick(DISMISSAL, random);
+      d.wicket = { type, fielder: type === 'stumped' ? keeper : fielder() };
       if (type === 'run out') {
         d.wicket.out = random() < 0.5 ? 'striker' : 'nonStriker';
         d.batRuns = random() < 0.4 ? 1 : 0;
@@ -65,5 +94,6 @@ export function generateDelivery(state, { random = Math.random, force } = {}) {
     }
     default: break;
   }
+  d.play = playFor(d, { random, keeper, bowler: teamOf(state, inn.bowlingId).players.find((p) => p.id === (d.bowlerId ?? inn.bowlerId)).name });
   return d;
 }

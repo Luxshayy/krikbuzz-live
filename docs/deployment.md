@@ -18,9 +18,11 @@ Free cluster limits, and what the app uses:
 
 | Limit | One instance uses |
 |---|---|
-| 512 MB, counting uncompressed data and indexes | About 71 MB a day, so about **7 days** |
-| 10 GB out and 10 GB in per 7 days | About 5.6 GB out and 4.5 GB in, plus replays of old history |
-| 100 operations a second | 10 to 12 |
+| 512 MB, counting uncompressed data and indexes | About 87 MB a day, so about **6 days** |
+| 10 GB out and 10 GB in per 7 days | About 7 GB out and 5.5 GB in, plus replays of old history |
+| 100 operations a second | 12 to 15 |
+
+These are estimates. We measured `demo` alone (71 MB a day, 5.6 GB out and 4.5 GB in a week, 10 to 12 operations a second) and added a fifth for `feature`, which bowls about a fifth as many balls.
 
 A second instance uses more of all but storage. For more than a few days, use a paid tier. Atlas free clusters run MongoDB 8.0; we tested on 7.0, so step 5 matters.
 
@@ -28,13 +30,13 @@ A second instance uses more of all but storage. For more than a few days, use a 
 
 - [ ] Create an API key in Google AI Studio. Put it in your local `.env` as `GEMINI_API_KEY`, never in a commit or a chat.
 - [ ] `npm run ai:eval` and read what it prints. It exits 2 if no key was found, and 1 if any check failed.
-- [ ] Look up your requests-per-day limit in AI Studio. Commentary makes about 320 calls an hour with fans watching and 67 with nobody. Chat adds one call a message, Ask up to two a question. If a limit is hit, the server log names it. Over the limit, the app falls back to non-AI text and retries later.
+- [ ] Look up your requests-per-day limit in AI Studio. Commentary makes about 320 calls an hour for each match that has fans watching. With nobody watching, `demo` makes 67. Chat adds one call a message, Ask up to two a question. If a limit is hit, the server log names it. Over the limit, the app falls back to non-AI text and retries later.
 
 The default model is `gemini-3.5-flash-lite`, listed as stable with no shutdown date. We call `generateContent`, which is fully supported but which Google calls legacy. `GEMINI_MODEL` changes the model.
 
 ## 3. GitHub
 
-- [ ] Push the repository and check that the `test` workflow passes. It has never run.
+- [ ] Check that the `test` workflow passed on the commit you are about to deploy. It runs on every push and pull request.
 
 ## 4. Render
 
@@ -43,6 +45,7 @@ The default model is `gemini-3.5-flash-lite`, listed as stable with no shutdown 
 | Variable | Value |
 |---|---|
 | `MONGODB_URI` | From step 1 |
+| `COMMUNITY_MONGODB_URI` | Optional: a second free cluster, for friendly matches. `render.yaml` does not ask for it, so add it by hand. Without it they are off and nothing else changes |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The admin login, at least 8 characters. Not your own password from anywhere else |
 | `GEMINI_API_KEY` | From step 2 |
 

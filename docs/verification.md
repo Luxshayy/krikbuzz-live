@@ -1,7 +1,7 @@
 # What is verified, and what is not
 
-Last checked 23 December 2026, on one Windows laptop with a local MongoDB 7.
-A clean copy of the committed files installs, builds and passes all 159 tests.
+Last checked 25 December 2026, on one Windows laptop with a local MongoDB 7. All 447 tests pass there: 356 unit and 91 against the running app.
+The version before the interface polish, `d74fc69` with 247 tests, also passed on GitHub's Linux runner.
 
 ## Tested against the real app and a real MongoDB
 
@@ -14,7 +14,72 @@ A clean copy of the committed files installs, builds and passes all 159 tests.
 | Dying halfway through a ball, takeover by a standby, a stalled leader stepping down | `recovery.test.js` |
 | The whole contract from outside, 32 checks over HTTP and WebSocket | `npm run check:contract` against the production build |
 | The simulator looping, commentary and summaries staying off the ball's path | `live.test.js`, with a stand-in AI |
+| Every animation scene, and what the page may show while one plays | `stage.test.js`, 78 checks. Results in a real browser are in [animation.md](animation.md#status-24-december-2026) |
 | Chat rate limit, the word filter, 422 for abuse | `contract.test.js`, `ai.test.js` |
+| What the page works out for itself between refreshes: score, scorecard, partnership, prediction deadline | `page.test.js`, against the server's engine after every ball of two matches |
+| Themes, contrast in both, no stray colours | `design.test.js` |
+
+## The interface (25 December 2026)
+
+Checked in Microsoft Edge, headless, on the production build with a throwaway database and no AI key. What changed and why is in [design.md](design.md).
+
+| Check | Result |
+|---|---|
+| 11 pages and sections at 15 widths, 320 to 2560 px | Nothing sticks out or is cut off. 2,580 buttons, links and fields probed: none is covered, and each can be pressed over at least 40 px of height |
+| The longest names and scores we have, at 7 phone widths, 320 to 430 px | A score such as 238/10 stays on one line. No name is cut on the board or under the picture, and every batter and dismissal in the scorecard takes one line |
+| Every page in both themes, on phone, tablet and desktop | Looked at one by one. So were 22 special states: loading, empty, failed, locked, blocked, offline |
+| Themes | The first visit follows the device. No flash of the wrong theme in 74 recorded frames. Changing it during a ball keeps the ball playing, half-typed text in place and the one live connection open |
+| Keyboard | Menus, tabs, dialogs and forms work without a mouse. The focus was visible at every stop of eight walks through the pages |
+| Movement while loading, and during play | Layout shift at most 0.014 and 0.012. Under 0.1 counts as good |
+| Drawing the animation, phone size with the processor slowed 4 times | 2.7% of frames over 33 ms in the dark, 2.5% in daylight |
+| An innings change at 390, 820 and 1280 px | The board keeps its exact height, and the finished total stays up until the chase begins |
+| Scrolling the match page at seven screen sizes | A score is in sight at all 644 positions tried |
+| Announcements for screen readers | Boundaries, wickets and ends of overs: 10 for 21 balls of the quick match |
+| Reduced motion | Nothing animates |
+| Real actions | Predict and earn points, send a chat message, have an abusive one held with its words kept, ask, sign up, bowl balls as an admin, be kept out as a fan |
+| Five rounds of the whole app | Memory 3.6 to 4.6 MB, no listeners left behind |
+| Without a network | The saved score opens in the chosen theme, with its typefaces |
+| Download, gzipped, as the build reports it | JavaScript 124 KB, styles 10 KB. Insights and match control load only when opened, 2 to 3 KB each |
+
+With a real Gemini key, 118 of the last 120 commentary lines on the page were labelled as written by the AI.
+
+### After the redesign (25 December 2026)
+
+The table above is from the polish that came first. These were run again on the redesigned build, the same way. No server, shared or data code changed.
+
+| Check | Result |
+|---|---|
+| 11 main and 17 community pages at 320, 360, 375, 390, 414, 430, 768, 1024, 1366, 1920 and 2560 px | Nothing sticks out, is cut off or is covered, and no control is too small |
+| The longest names and scores at 7 phone widths | None cut. Every batter and dismissal in the scorecard takes one line |
+| Every page in both themes | Looked at one by one, with menus, dialogs, scoring sheets, the toss, loading, empty, offline and finished states |
+| Movement while loading, and during play | Layout shift at most 0.007 and 0.003 |
+| Themes, keyboard, reduced motion, announcements | As before |
+| Real actions, the toss, scoring by keyboard and with no signal, hiding a reported match | As before |
+| Drawing, phone size, processor slowed 4 times, old and new build in turn, four pairs | Slow frames 0.6 to 5.9% before, 1.0 to 8.6% after: no clear difference. Work per second is about the same |
+| Download, gzipped | First load: JavaScript 125 KB, styles 12 KB. Community pages add 7 KB of styles once opened |
+
+Not run again: the sweep of 644 scroll positions, the memory rounds and real Gemini.
+
+## Community matches (25 December 2026)
+
+Checked in Microsoft Edge, headless, on the production build with a throwaway database.
+
+| Check | Result |
+|---|---|
+| Scoring rules | Every rule in [community-scoring.md](community-scoring.md) is a named test. Random matches must add up after every ball, and a corrected ball must give the same match as scoring it right the first time |
+| Permissions | The routes and the live connection, tried as creator, scorer, removed scorer, player, viewer and outsider: `community.test.js` |
+| Scoring by thumb at 360 × 640 | Both innings with runs, every extra, wickets, run out, retirement, penalties, undo and a corrected old ball |
+| No signal | Scored offline, closed and reopened the page offline, then every ball was sent in order |
+| A stranger, from the home page to the result | Lost the signal halfway, came back to the right score |
+| Every community page at 15 widths, 320 to 2560 px, with very long names | Nothing sticks out or is cut off, and no control is covered or too small. Half the pages were swept in light, half in dark |
+| Keyboard | Runs, direction, wicket, extras and undo without a mouse. A quick double tap counts once |
+| Reduced motion | Nothing animates |
+| The toss | Heads and tails, a triple press, a refresh and a Back in mid-air, no signal, a lost reply, skipping, reduced motion, sound on and off, and 10 screen sizes. 24 requests at once through two copies of the service gave one result: `community-toss.test.js` |
+| Five matches scored at once, 50 viewers, 40 s | 205 balls, none missed. Reached viewers in 60 ms (median), 324 ms at worst |
+| The main matches during that load | 32 of 32 contract checks, longest gap between balls 2.36 s |
+| Real Gemini | Three requests only, with made-up balls and no names. In the last, 9 of 10 lines were usable |
+
+Not tested: real phones, Safari, Firefox, a real screen reader, or a hosted server.
 
 ## Measured on one machine
 
@@ -28,6 +93,8 @@ A clean copy of the committed files installs, builds and passes all 159 tests.
 | Database use, one instance | 10 to 12 operations a second, 5.6 GB out a week, 71 MB stored a day |
 
 Clients and server shared the laptop, so there was no real network in between.
+
+The load, crash and AI results on this page are from 23 December, before the second match was added. The tests and the contract check were run again with it.
 
 ## Tested against real Gemini (`gemini-3.5-flash-lite`)
 
@@ -56,7 +123,8 @@ Sign-up, predictions and points, chat history, Ask, scorecard, insights, leaderb
 - **A real Redis**, including the shared rate limiter and `ROLE=web` / `ROLE=worker`.
 - **Wicket notifications** reaching a device. Only the signed request was built.
 - **Voice questions** with a real microphone.
-- **Render and Atlas**, `render.yaml` and the GitHub workflow. Atlas free clusters run MongoDB 8.0; we have only used 7.0.
+- **Render and Atlas**, and `render.yaml`. Atlas free clusters run MongoDB 8.0; we have only used 7.0.
+- **The app on a real phone**, in Safari or in Firefox, and the animation's sounds by ear.
 - **Screen readers.** Labels, roles and live regions are in place, but no one has tried them with a reader.
 
 ## Known limits
