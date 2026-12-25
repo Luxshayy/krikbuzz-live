@@ -81,4 +81,4 @@ npm run load -- https://<your-app>.onrender.com
 
 One is the default. If its process dies, no ball is bowled until Render restarts it. Start-up itself takes 1 to 2 seconds, but Render's own restart time is not in our control and has not been measured.
 
-Two instances cover that: the other one bowls the next ball on time. They also need `REDIS_URL`, because without it chat messages and the chat rate limit don't cross between instances. We have not tested against a real Redis. To separate the roles, run `ROLE=web` and `ROLE=worker`.
+Two instances cover that: the other one bowls the next ball on time. They also need `REDIS_URL`, because without it chat messages and the chat rate limit don't cross between instances. We have tested this against a stand-in that speaks Redis's protocol, not against a real Redis: run `npm run load:cluster -- --redis=redis://...` once you have one. To separate the roles, run `ROLE=web` and `ROLE=worker`.

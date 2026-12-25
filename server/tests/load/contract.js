@@ -26,6 +26,12 @@ function socket(query) {
   return out;
 }
 
+const up = await fetch(`${base}/api/health`).catch(() => null);
+if (!up) {
+  console.log(`NOT RUN: no server answers at ${base}. Start it first ("npm run build", then "npm start"), or give another address: npm run check:contract -- https://…`);
+  process.exit(2);
+}
+
 // Health and auth
 let r = await call('GET', '/health');
 check('health is {"status":"ok"}', r.status === 200 && JSON.stringify(r.body) === '{"status":"ok"}');

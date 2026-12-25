@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Redis } from 'ioredis';
 import pino from 'pino';
 import { loadEnv } from './config/env.js';
+import { connectRedis } from './realtime/redis.js';
 import { startRuntime } from './runtime.js';
 
 let env;
@@ -22,16 +22,7 @@ if (!env.MONGODB_URI) {
   log.warn('MONGODB_URI is not set: using a local development database in .data/mongo');
 }
 
-let redis = null;
-if (env.REDIS_URL) {
-  const make = () => {
-    const client = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
-    client.on('error', (err) => log.warn({ err: err.message }, 'redis error'));
-    return client;
-  };
-  redis = { pub: make(), sub: make() };
-}
-
+const redis = env.REDIS_URL ? connectRedis(env.REDIS_URL, log) : null;
 const runtime = await startRuntime({ env, log, redis, dbName: env.MONGODB_URI.match(/\/\/[^/]+\/([^?]+)/)?.[1] ?? 'krikbuzz' });
 log.info({ port: runtime.port, role: env.ROLE, ai: env.AI_PROVIDER }, 'Krikbuzz Live is running');
 

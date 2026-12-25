@@ -125,11 +125,13 @@ export function createApp({ env, log, auth, limiter, matches, predictions, chat,
   });
 
   api.post('/:id/push', auth.required, async (req, res) => {
+    await enforceLimit(limiter, `push:${req.user._id}`, 20, 60_000, 'Too many changes at once. Wait a moment.');
     await getMatch(req.params.id);
     await push.subscribe(req.params.id, parse(subscriptionBody, req.body));
     res.status(201).json({ ok: true });
   });
   api.delete('/:id/push', auth.required, async (req, res) => {
+    await enforceLimit(limiter, `push:${req.user._id}`, 20, 60_000, 'Too many changes at once. Wait a moment.');
     await push.unsubscribe(parse(z.object({ endpoint: z.string().max(1000) }), req.body).endpoint);
     res.json({ ok: true });
   });

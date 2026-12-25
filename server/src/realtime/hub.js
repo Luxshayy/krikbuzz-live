@@ -1,9 +1,12 @@
 import { WebSocketServer } from 'ws';
-import { Match } from '../database/models.js';
+import { InningsRecord, Match } from '../database/models.js';
+import { publicSummary } from '../modules/ai/summary.js';
+import { chatSince } from '../modules/chat/chat.js';
 import { readBalls } from '../modules/matches/ballLog.js';
 
 const RING_SIZE = 600; // about 22 minutes of balls, so a reconnect storm never reaches MongoDB
 const CHUNK = 50; // replayed balls sent to one fan before others get a turn
+const BEFORE_CUT = 10_000; // news sent this long before Redis was lost may not have arrived either
 
 /**
  * One room per match. Two invariants give every fan every ball, in order:
@@ -21,6 +24,8 @@ export class Hub {
     this.wss = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
     this.onMessage = (m) => (m.type === 'ball' ? this.#onBall(m) : this.#onEvent(m));
     bus.on('message', this.onMessage);
+    this.onResumed = (since) => this.rooms.forEach((r) => this.#makeUp(r, since - BEFORE_CUT));
+    bus.on('resumed', this.onResumed);
     // Safety net for a crash between commit and publish, or a Redis outage.
     this.poll = setInterval(() => this.rooms.forEach((r) => this.#catchUp(r)), pollMs);
     this.heartbeat = setInterval(() => this.#beat(), heartbeatMs);
@@ -30,8 +35,9 @@ export class Hub {
   attach(server) {
     server.on('upgrade', (req, socket, head) => {
       socket.on('error', () => {});
-      const url = new URL(req.url, 'http://localhost');
-      if (url.pathname !== '/ws' || this.closing) return socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+      // A made-up address such as "//" can't be parsed, and an error thrown here would stop the server.
+      const url = URL.canParse(req.url, 'http://localhost') ? new URL(req.url, 'http://localhost') : null;
+      if (url?.pathname !== '/ws' || this.closing) return socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
       this.wss.handleUpgrade(req, socket, head, (ws) => {
         this.#join(ws, url.searchParams).catch((err) => {
           this.log.error({ err }, 'websocket join failed');
@@ -48,7 +54,7 @@ export class Hub {
   async #room(matchId) {
     let room = this.rooms.get(matchId);
     if (!room) {
-      room = { matchId, clients: new Set(), lastSeq: null, ring: [], catching: null, shown: -1, emptySince: Date.now() };
+      room = { matchId, clients: new Set(), lastSeq: null, ring: [], told: new Set(), catching: null, shown: -1, emptySince: Date.now() };
       room.ready = (async () => {
         const m = await Match.findById(matchId).select('seq').lean();
         if (!m) return false;
@@ -174,6 +180,13 @@ export class Hub {
   #onEvent(msg) {
     const room = this.rooms.get(msg.matchId);
     if (!room) return;
+    // Looked up after an outage, a message can still arrive by itself: Redis clients keep unsent ones for seconds.
+    const once = msg.type === 'commentary' ? `${msg.ballSeq} ${msg.text}` : msg.message?.id ?? msg.summary?.seq;
+    if (once !== undefined) {
+      if (room.told.has(once)) return;
+      room.told.add(once);
+      if (room.told.size > 1000) room.told.delete(room.told.values().next().value);
+    }
     if (msg.type === 'commentary') {
       const e = room.ring[msg.ballSeq - (room.ring[0]?.msg.seq ?? 0)];
       if (e?.msg.seq === msg.ballSeq) {
@@ -183,6 +196,31 @@ export class Hub {
     }
     const raw = JSON.stringify(msg);
     for (const c of room.clients) this.#send(c, raw);
+  }
+
+  /**
+   * Redis was away, so what other instances announced meanwhile never arrived here. The
+   * balls came from the log. This finds the rest: chat, commentary and innings summaries.
+   */
+  async #makeUp(room, since) {
+    const { matchId } = room;
+    try {
+      await room.ready;
+      const first = room.ring.find(({ msg }) => msg.ts >= since - 30_000)?.msg.seq ?? room.lastSeq + 1; // an AI line can follow its ball by some seconds
+      const [chats, balls, innings] = await Promise.all([
+        chatSince(matchId, since),
+        readBalls(matchId, first - 1, { upTo: room.lastSeq, limit: RING_SIZE }),
+        InningsRecord.find({ matchId, seq: { $gte: first }, summary: { $ne: null } }).sort({ seq: 1 }).lean(),
+      ]);
+      for (const message of chats) this.#onEvent({ type: 'chat', matchId, message });
+      for (const { seq, commentary: line } of balls) {
+        const here = room.ring[seq - room.ring[0].msg.seq]?.msg;
+        if (line && here && here.commentary?.text !== line.text) this.#onEvent({ type: 'commentary', matchId, ballSeq: seq, ...line });
+      }
+      for (const r of innings) this.#onEvent({ type: 'innings_summary', matchId, summary: publicSummary(r) });
+    } catch (err) {
+      this.log.warn({ err: err.message }, 'could not look up what was missed while Redis was away');
+    }
   }
 
   /** A fan too slow to drain is cut off; it reconnects with its last seq and loses nothing. */
@@ -220,6 +258,7 @@ export class Hub {
     this.closing = true;
     [this.poll, this.heartbeat, this.presence].forEach(clearInterval);
     this.bus.off('message', this.onMessage);
+    this.bus.off('resumed', this.onResumed);
     for (const ws of this.wss.clients) ws.close(1001, 'server restarting');
     setTimeout(() => this.wss.clients.forEach((ws) => ws.terminate()), 1000).unref();
   }

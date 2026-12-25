@@ -1,6 +1,6 @@
 # What is verified, and what is not
 
-Last checked 25 December 2026, on one Windows laptop with a local MongoDB 7. All 447 tests pass there: 356 unit and 91 against the running app.
+Last checked 25 December 2026, on one Windows laptop with a local MongoDB 7. All 665 tests pass there: 498 unit and 167 against the running app. The newest results, with every defect found, are in the [evaluation report](evaluation/report.md).
 The version before the interface polish, `d74fc69` with 247 tests, also passed on GitHub's Linux runner.
 
 ## Tested against the real app and a real MongoDB
@@ -9,6 +9,10 @@ The version before the interface polish, `d74fc69` with 247 tests, also passed o
 |---|---|
 | Auth, roles, every contract route | `contract.test.js` |
 | Scoring rules, plus 200 full random matches that must add up | `engine.test.js` |
+| 2,500 random matches against a second scorer written separately, and the stored balls against the stored card | `scorebook.test.js`, `community-scorebook.test.js`, `integrity.test.js` |
+| Every route tried by the wrong person, nonsense in every field, mass sign-ups | `security.test.js` |
+| Many fans at once: predictions, points, ties, chat rooms, late AI answers, wicket alerts | `fans.test.js` |
+| Two servers while Redis works, stops, hangs and returns | `redis.test.js`, with a stand-in for Redis |
 | Replay order, joining mid-commit, missed publishes, rival writers, `since=0` across loops | `realtime.test.js` |
 | Prediction locking, duplicates, scoring, voids | `game.test.js` |
 | Dying halfway through a ball, takeover by a standby, a stalled leader stepping down | `recovery.test.js` |
@@ -87,14 +91,14 @@ Not tested: real phones, Safari, Firefox, a real screen reader, or a hosted serv
 |---|---|
 | 50 clients for 40 s, 10 dropped and reconnected | No balls missed, all 10 caught up, slowest delivery 24 ms, longest gap between balls 2.26 s |
 | Two servers, no Redis: both bowling bursts at once (720 balls) while 100 fans join at random points | None bowled twice, none missed, repeated or out of order |
-| Then force-killing whichever is bowling, 8 times | Longest gap between balls 2.5 s. Fans who stayed connected waited at most 2.4 s, fans whose server died 2.6 s. In earlier runs, while the laptop was stalling, a few in the second group waited 3 to 4.1 s |
+| Then force-killing whichever is bowling, 8 times | Nothing lost in 15 runs. The gap between balls stayed under 3 s in 8 of 10 ordinary runs, but reached 4.1 s when the laptop was overloaded. [Details](evaluation/load-tests.md#killing-the-bowling-server-without-redis) |
 | One server, force-killed and restarted at once, 6 times | Longest gap 2.9 s, none missed. A real host takes longer to restart it |
-| 50 fans replaying 38,400 balls (2.3 GB) at once | All in order, slowest 40 s. Live balls meanwhile: 12 ms median, 34 ms worst |
+| 50 fans replaying 38,400 balls (2.3 GB) at once | All in order, slowest 21 to 88 s depending on what else the laptop was doing. [Details](evaluation/load-tests.md#a-whole-day-of-balls-at-once) |
 | Database use, one instance | 10 to 12 operations a second, 5.6 GB out a week, 71 MB stored a day |
 
 Clients and server shared the laptop, so there was no real network in between.
 
-The load, crash and AI results on this page are from 23 December, before the second match was added. The tests and the contract check were run again with it.
+The crash test with two servers and the replay are from 25 December. The other results in this table, and the AI results below, are from 23 December, before the second match was added. Newer ones are in [load-tests.md](evaluation/load-tests.md) and [ai.md](evaluation/ai.md).
 
 ## Tested against real Gemini (`gemini-3.5-flash-lite`)
 
@@ -116,11 +120,11 @@ Sign-up, predictions and points, chat history, Ask, scorecard, insights, leaderb
 | What | What stood in |
 |---|---|
 | AI commentary, answers, moderation and summaries | Scripted replies, including wrong numbers, wrong names, junk and errors |
-| Redis fan-out between two hubs | `ioredis-mock` |
+| Redis, including its loss and return | `ioredis-mock`, and a small server that speaks its protocol |
 
 ## Written but never exercised
 
-- **A real Redis**, including the shared rate limiter and `ROLE=web` / `ROLE=worker`.
+- **A real Redis.** `ROLE=web` and `ROLE=worker` were tried only with the stand-in.
 - **Wicket notifications** reaching a device. Only the signed request was built.
 - **Voice questions** with a real microphone.
 - **Render and Atlas**, and `render.yaml`. Atlas free clusters run MongoDB 8.0; we have only used 7.0.
@@ -131,7 +135,7 @@ Sign-up, predictions and points, chat history, Ask, scorecard, insights, leaderb
 
 - Commentary can add harmless colour we never recorded, such as a dot ball being "defended". Numbers, names, events and dismissals are checked.
 - A free Gemini key has a per-minute limit, which we hit once in testing. The AI then pauses for 30 s or more and the fallbacks take over. How long the daily limit lasts is not known.
-- Without a working AI, chat relies on a word filter, which misses subtle abuse.
-- `since=0` grows with the match. See [deployment.md](deployment.md#storage).
+- Without a working AI, chat relies on a word filter, which misses subtle abuse. It let six of six such messages through before it was improved, and still missed three of three new ones.
+- `since=0` grows with the match. See [deployment.md](deployment.md#1-mongodb-atlas).
 - With one instance, a crash stops the match until the host restarts it. That time is unmeasured on Render.
 - If a process dies while adding up prediction points, MongoDB can hold those fans' rows for about a minute. Points arrive late, never twice. Balls are not affected.

@@ -27,6 +27,8 @@ npm run load                                    # 50 fans, with a fifth dropped 
 npm run load -- https://your-app.onrender.com   # the same against a deployment
 npm run load:replay                             # 50 fans replay a day of history (2 to 3 minutes)
 npm run load:failover                           # two servers, the one bowling is killed 8 times
+npm run load:realtime                           # delays, reconnects, slow viewers, crowds, mass sign-ups (7 minutes)
+npm run load:cluster                            # two servers sharing Redis, and Redis going away
 npm run check:contract -- https://...           # every contract route and rule, from outside
 npm run ai:eval                                 # real AI requests; needs GEMINI_API_KEY in .env
 ```
@@ -56,5 +58,6 @@ npm run ai:eval                                 # real AI requests; needs GEMINI
 - [API and WebSocket protocol](docs/api.md)
 - [Deployment checklist](docs/deployment.md)
 - [What is verified, and what is not](docs/verification.md)
+- [Evaluation report](docs/evaluation/report.md), with [load tests](docs/evaluation/load-tests.md), [AI results](docs/evaluation/ai.md) and [walkthrough answers](docs/evaluation/walkthrough.md)
 
 **Status:** complete and tested on one machine. AI features checked against live Gemini. Not yet deployed.

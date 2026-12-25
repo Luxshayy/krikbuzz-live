@@ -6,6 +6,7 @@ import { PushSubscription, Setting } from '../../database/models.js';
 const HOSTS = [/^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/, /\.push\.apple\.com$/];
 export const subscriptionBody = z.object({
   endpoint: z.url().max(1000).refine((u) => {
+    if (!URL.canParse(u)) return false;
     const { protocol, hostname, port } = new URL(u);
     return protocol === 'https:' && !port && HOSTS.some((h) => h.test(hostname));
   }, 'is not a browser push service'),

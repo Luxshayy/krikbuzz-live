@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { InningsRecord } from '../../database/models.js';
-import { isGrounded, numbersIn, rosterWords } from './grounding.js';
+import { rewords } from './grounding.js';
 import { formatOvers } from '../cricket/engine.js';
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -39,11 +39,10 @@ export class SummaryService {
           validate: z.object({ sentences: z.array(z.string().max(300)).length(texts.length) }),
           retries: 1, timeoutMs: Math.max(20_000, this.ai.timeoutMs),
         });
-        const roster = rosterWords(teams);
+        const names = { people: teams.flatMap((t) => t.players.map((p) => p.name)), teams: teams.map((t) => t.name) };
         texts = texts.map((fact, i) => {
           const s = out.sentences[i].trim();
-          const kept = numbersIn(s);
-          if (![...numbersIn(fact)].every((n) => kept.has(n)) || !isGrounded(s, fact, { roster })) return fact;
+          if (!rewords(s, fact, names)) return fact;
           source = 'ai';
           return s;
         });

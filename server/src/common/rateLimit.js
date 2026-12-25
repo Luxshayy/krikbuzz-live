@@ -40,18 +40,36 @@ redis.call('ZADD', KEYS[1], ARGV[1], ARGV[4])
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
 return 0`;
 
-/** The same rule shared by every instance. */
+/** The same rule shared by every instance. While Redis can't answer, each instance keeps it by itself. */
 export class RedisRateLimiter {
-  constructor(redis) {
+  constructor(redis, { patienceMs = 500 } = {}) {
     this.redis = redis;
+    this.patienceMs = patienceMs;
+    this.own = new MemoryRateLimiter();
   }
 
   async hit(key, limit, windowMs) {
-    const wait = Number(await this.redis.eval(LUA, 1, `rl:${key}`, Date.now(), windowMs, limit, randomUUID()));
-    return { ok: wait <= 0, retryMs: Math.max(0, wait) };
+    const wait = await this.#shared(key, limit, windowMs);
+    if (wait > 0) return { ok: false, retryMs: wait };
+    // Counted here as well, so losing Redis doesn't hand everyone a fresh allowance.
+    const own = await this.own.hit(key, limit, windowMs);
+    return wait === null ? own : { ok: true, retryMs: 0 };
   }
 
-  close() {}
+  /** How long to wait, or null if Redis is away. Nobody is held up while it is. */
+  async #shared(key, limit, windowMs) {
+    if (this.redis.status !== 'ready') return null;
+    let timer;
+    const tooLong = new Promise((resolve) => { timer = setTimeout(resolve, this.patienceMs, null); });
+    const answer = this.redis.eval(LUA, 1, `rl:${key}`, Date.now(), windowMs, limit, randomUUID()).then(Number, () => null);
+    const wait = await Promise.race([answer, tooLong]);
+    clearTimeout(timer);
+    return wait;
+  }
+
+  close() {
+    this.own.close();
+  }
 }
 
 export async function enforceLimit(limiter, key, limit, windowMs, message) {

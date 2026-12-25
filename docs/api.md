@@ -5,7 +5,7 @@ Errors look like `{"error":{"code":"over_locked","message":"..."}}`. Send the to
 | Route | Access | Returns |
 |---|---|---|
 | `GET /api/health` | public | `{"status":"ok"}` |
-| `POST /api/auth/signup` | public | 201 `{token,user}`; 409 if the email is taken |
+| `POST /api/auth/signup` | public | 201 `{token,user}`; 409 if the email is taken; 422 `name_refused` for an abusive name |
 | `POST /api/auth/login` | public | `{token,user}`; 401 if wrong |
 | `GET /api/auth/me` | user | `{user}` |
 | `GET /api/matches` | public | `{matches}` |
@@ -20,7 +20,7 @@ Errors look like `{"error":{"code":"over_locked","message":"..."}}`. Send the to
 | `POST /api/matches/:id/chat` | user | 201; 422 blocked; 429 with `Retry-After` |
 | `POST /api/matches/:id/ask` | user | `{answer,answered,query,asOfSeq}` |
 | `POST /api/matches/:id/simulate` | admin | `{balls:1-30, outcome?}`, bowled through the normal pipeline. `outcome` can also be a dismissal, such as `lbw` or `run out` |
-| `POST`, `DELETE /api/matches/:id/push` | user | Wicket alert subscription |
+| `POST`, `DELETE /api/matches/:id/push` | user | Wicket alert subscription, 20 changes a minute |
 | `GET /api/admin/status` | admin | Simulator, AI, viewers, memory |
 
 The matches are `demo` (a ball every 2.25 s) and `feature` (every 10 s, 18 s between overs).

@@ -7,6 +7,9 @@ export class HttpError extends Error {
   }
 }
 
+/** False for text that would look empty: only spaces, control or zero-width characters. */
+export const canBeSeen = (text) => /[\p{L}\p{N}\p{P}\p{S}]/u.test(text);
+
 /** Validate with a zod schema or throw a 400 naming the first bad field. */
 export function parse(schema, value) {
   const r = schema.safeParse(value ?? {});
@@ -30,6 +33,10 @@ export function errorHandler(log) {
     }
     if (err?.type === 'entity.too.large') {
       return res.status(413).json({ error: { code: 'too_large', message: 'The request body is too large.' } });
+    }
+    // What Express itself can't read: a broken address, an unknown encoding.
+    if (err instanceof URIError || err?.expose) {
+      return res.status(err.status ?? 400).json({ error: { code: 'bad_request', message: 'That request could not be read.' } });
     }
     log.error({ err, path: req.path }, 'request failed');
     res.status(500).json({ error: { code: 'internal', message: 'Something went wrong on our side. Try again.' } });

@@ -4,6 +4,14 @@
  */
 export class AiUnavailable extends Error {}
 
+/** The service is working, and won't read or answer this one text. `unsafe`: it says the content is why. */
+export class AiRefused extends Error {
+  constructor(reason) {
+    super(`AI provider refused the text: ${reason}`);
+    this.unsafe = ['SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII', 'content_filter'].includes(reason);
+  }
+}
+
 const strip = (s) => s.replace(/^```(?:json)?\s*|\s*```$/g, '').trim();
 
 async function post(url, headers, body, timeoutMs) {
@@ -32,7 +40,11 @@ function gemini({ GEMINI_API_KEY: key, GEMINI_MODEL: model }) {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: { responseMimeType: 'application/json', responseSchema: schema },
     }, timeoutMs);
-    return data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('');
+    const [answer] = data.candidates ?? [];
+    const text = answer?.content?.parts?.map((p) => p.text ?? '').join('');
+    if (data.promptFeedback?.blockReason) throw new AiRefused(data.promptFeedback.blockReason);
+    if (!text && ['SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII'].includes(answer?.finishReason)) throw new AiRefused(answer.finishReason);
+    return text;
   };
 }
 
@@ -48,7 +60,9 @@ function openai({ AI_BASE_URL: base, AI_API_KEY: key, AI_MODEL: model }) {
       response_format: { type: 'json_object' },
       temperature: 0.4,
     }, timeoutMs);
-    return data.choices?.[0]?.message?.content;
+    const [answer] = data.choices ?? [];
+    if (answer?.finish_reason === 'content_filter') throw new AiRefused('content_filter');
+    return answer?.message?.content;
   };
 }
 
@@ -79,6 +93,7 @@ export class AiProvider {
         this.failures = 0;
         return out;
       } catch (err) {
+        if (err instanceof AiRefused) throw err; // about this text, so it must not pause the AI for everyone
         // Quota errors open the breaker at once; other faults after three in a row.
         this.failures += 1;
         const quota = err.status === 429 || err.status === 401 || err.status === 403;

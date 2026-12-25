@@ -8,8 +8,8 @@
     "start": "node --env-file-if-exists=../.env dist/server.js",
     "test": "vitest run",
     "load": "node tests/load/fanout.js",
-    "check:contract": "node server/tests/load/contract.js",
-    "ai:eval": "npm run ai:eval -w server",
+    "load:realtime": "node tests/load/realtime.js",
+    "load:cluster": "node tests/load/cluster.js",
     "load:replay": "node tests/load/replay.js",
     "load:failover": "node tests/load/failover.js",
     "ai:eval": "node --env-file-if-exists=../.env tests/load/ai-eval.js"

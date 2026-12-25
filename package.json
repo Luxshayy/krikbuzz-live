@@ -11,6 +11,8 @@
     "start": "npm start -w server",
     "test": "npm test -w server",
     "load": "npm run load -w server",
+    "load:realtime": "npm run load:realtime -w server --",
+    "load:cluster": "npm run load:cluster -w server --",
     "check:contract": "node server/tests/load/contract.js",
     "ai:eval": "npm run ai:eval -w server",
     "load:replay": "npm run load:replay -w server",

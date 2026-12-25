@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { build } from '../../../shared/community/engine.js';
 import { boot, connect, until } from '../helpers.js';
 
@@ -351,6 +351,20 @@ describe('live', () => {
     await until(() => seqs(early).length === 9);
     expect(demo.all.every((m) => m.matchId === 'demo')).toBe(true); // nothing leaks into the main hub
     [early, again, demo].forEach((c) => c.close());
+  });
+  it('a crowd costs one read of the database for each ball, not one for each viewer', async () => {
+    const id = await match();
+    await send(owner, id, 0, START).expect(200);
+    const crowd = Array.from({ length: 40 }, () => live(id));
+    await until(() => crowd.every((c) => c.all.some((m) => m.type === 'event')));
+    const { Event } = app.community.service.models;
+    const find = vi.spyOn(Event, 'find');
+    for (let base = 1; base <= 5; base += 1) await send(owner, id, base, ball({ kind: 'wide' })).expect(200);
+    await until(() => crowd.every((c) => c.all.filter((m) => m.type === 'event').length === 6));
+    const reads = find.mock.calls.length;
+    find.mockRestore();
+    crowd.forEach((c) => { expect(c.all.filter((m) => m.type === 'event').map((m) => m.event.seq)).toEqual([1, 2, 3, 4, 5, 6]); c.close(); });
+    expect(reads).toBeLessThanOrEqual(5 * 4); // the scorer's own reads, the viewers' one, and a little room
   });
 });
 

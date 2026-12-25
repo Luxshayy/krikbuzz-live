@@ -47,6 +47,7 @@ export class CommunityService {
   constructor({ models, bus, log, now = Date.now, coin = () => (randomInt(2) ? 'heads' : 'tails') }) {
     Object.assign(this, { models, bus, log, now, coin });
     this.locks = new Map();
+    this.reads = new Map();
     this.logs = new Map(); // the latest matches' events, so a crowd never re-reads them
   }
 
@@ -59,8 +60,21 @@ export class CommunityService {
     try { return await mine; } finally { if (this.locks.get(id) === tail) this.locks.delete(id); }
   }
 
-  /** Every event of a match, in order. Only what is new is read from the database. */
-  async events(id) {
+  /**
+   * Every event of a match, in order. Only what is new is read from the database, and
+   * everyone who asks in the same instant, such as a crowd told of a ball, shares one read.
+   */
+  events(id) {
+    let read = this.reads.get(id);
+    if (!read) {
+      // Nobody may join once the question is on its way: its answer could be older than the news they bring.
+      read = new Promise((resolve) => { setImmediate(resolve); }).then(() => { this.reads.delete(id); return this.#read(id); });
+      this.reads.set(id, read);
+    }
+    return read;
+  }
+
+  async #read(id) {
     const have = this.logs.get(id) ?? [];
     const fresh = await this.models.Event.find({ matchId: id, seq: { $gt: have.at(-1)?.seq ?? 0 } }).sort({ seq: 1 }).lean();
     const known = this.logs.get(id) ?? [];
@@ -360,6 +374,13 @@ export class CommunityService {
           accepted.push({ id: eventId, seq: e.seq });
         } catch (err) {
           if (err.code === 11000) {
+            // Another server may have just saved this very event: a retry that overtook its first try.
+            const twin = (await this.events(id)).find((x) => x.id === eventId);
+            if (twin?.seq === (log.at(-1)?.seq ?? 0) + 1) {
+              log.push(twin);
+              accepted.push({ id: eventId, seq: twin.seq });
+              continue;
+            }
             if (!saved) throw new HttpError(409, 'out_of_date', 'The score has moved on. Here is where it stands.', { seq: (await this.events(id)).at(-1)?.seq ?? 0 });
             break;
           }

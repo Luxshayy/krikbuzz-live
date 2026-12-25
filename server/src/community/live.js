@@ -15,7 +15,12 @@ export class CommunityLive {
     this.wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
     this.onNews = (m) => this.#news(m);
     bus.on('message', this.onNews);
-    this.poll = setInterval(() => this.rooms.forEach((room) => room.forEach((c) => this.#pump(c))), pollMs);
+    this.onResumed = () => this.rooms.forEach((room, id) => { this.#recheck(id, room); this.#lines(id, room); });
+    bus.on('resumed', this.onResumed);
+    this.poll = setInterval(() => this.rooms.forEach((room, id) => {
+      room.forEach((c) => this.#pump(c));
+      if (bus.cutAt) this.#recheck(id, room); // nobody can tell us that someone was removed
+    }), pollMs);
     this.heartbeat = setInterval(() => {
       for (const ws of this.wss.clients) {
         if (!ws.alive) ws.terminate();
@@ -109,11 +114,18 @@ export class CommunityLive {
     }
   }
 
+  /** After Redis was away: the AI lines that other instances wrote meanwhile. Viewers put each on its ball. */
+  async #lines(id, room) {
+    const lines = await this.service.lines(id).catch(() => []);
+    for (const line of lines) for (const c of room) this.#send(c, { type: 'line', line });
+  }
+
   #send(c, message) { if (c.ws.readyState === c.ws.OPEN) c.ws.send(JSON.stringify(message)); }
 
   close() {
     [this.poll, this.heartbeat].forEach(clearInterval);
     this.bus.off('message', this.onNews);
+    this.bus.off('resumed', this.onResumed);
     for (const ws of this.wss.clients) ws.close(1001, 'server restarting');
     setTimeout(() => this.wss.clients.forEach((ws) => ws.terminate()), 1000).unref();
   }
