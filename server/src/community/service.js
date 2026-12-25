@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { HttpError } from '../common/errors.js';
 import { build, effective, RuleError } from '../../../shared/community/engine.js';
 import { SETTINGS } from '../../../shared/community/settings.js';
@@ -12,6 +12,13 @@ const key = (s) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,
 const tokens = (s) => key(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** A decision about the toss. Whatever the coin showed stays with it. */
+const decided = (old, input) => {
+  const coin = old?.side ? { side: old.side, at: old.at } : null;
+  if (!input) return coin ? { status: 'tossed', ...coin } : old?.status === 'skipped' ? old : null;
+  return { status: 'done', ...coin, winner: input.winner, chose: input.chose };
+};
+const decision = (toss) => [toss?.winner ?? null, toss?.chose ?? null, toss?.status === 'skipped'];
 const COLOURS = { a: '#2f6fd0', b: '#e08a2c' };
 
 /** The same answer for a match that isn't there and one this person may not see. */
@@ -37,8 +44,8 @@ export function canSee(m, user) {
 }
 
 export class CommunityService {
-  constructor({ models, bus, log, now = Date.now }) {
-    Object.assign(this, { models, bus, log, now });
+  constructor({ models, bus, log, now = Date.now, coin = () => (randomInt(2) ? 'heads' : 'tails') }) {
+    Object.assign(this, { models, bus, log, now, coin });
     this.locks = new Map();
     this.logs = new Map(); // the latest matches' events, so a crowd never re-reads them
   }
@@ -91,7 +98,7 @@ export class CommunityService {
     const holder = m.scoringBy === m.ownerId ? 'the match admin' : m.members.find((x) => x.userId === m.scoringBy)?.name ?? null;
     return {
       id: m._id, name: m.name, description: m.description, city: m.city, ground: m.ground, startsAt: m.startsAt, visibility: m.visibility, status: m.status,
-      teams: m.teams, overs: m.overs, rules: m.rules, wheel: m.wheel, toss: m.toss, seq: m.seq, card: m.card, lastAt: m.lastAt, endedAt: m.endedAt, createdAt: m.createdAt,
+      teams: m.teams, overs: m.overs, rules: m.rules, wheel: m.wheel, toss: m.toss && { status: 'done', ...m.toss }, seq: m.seq, card: m.card, lastAt: m.lastAt, endedAt: m.endedAt, createdAt: m.createdAt,
       quiet: this.#quiet(m),
       you: { owner: role.owner, scorer: role.scorer, member: role.member, playerId: role.playerId, scoring: Boolean(uid) && m.scoringBy === uid, plays: role.owner ? m.owner?.plays ?? null : undefined },
       ...(role.scorer && { scoringBy: m.scoringBy === uid ? 'you' : holder }),
@@ -176,6 +183,7 @@ export class CommunityService {
     const set = { ...rest };
     if (startsAt !== undefined) set.startsAt = startsAt ? new Date(startsAt) : null;
     if (rules) set.rules = rules;
+    if (input.toss !== undefined) set.toss = decided(m.toss, input.toss);
     if (teams) {
       set.teams = m.teams.map((t, i) => ({ ...t, name: teams[i].name, players: teams[i].players }));
       const ids = set.teams.flatMap((t) => t.players.map((p) => p.id));
@@ -207,12 +215,51 @@ export class CommunityService {
       const set = this.#details(m, input);
       if (effective(events).some((e) => e.type === 'start')) {
         const shape = (teams) => teams.map((t) => t.players.map((p) => p.id));
-        if ((set.overs !== undefined && set.overs !== m.overs) || (set.toss !== undefined && !same(set.toss, m.toss)) || (set.rules && !same(set.rules, m.rules)) || (set.teams && !same(shape(set.teams), shape(m.teams)))) {
+        if ((set.overs !== undefined && set.overs !== m.overs) || (set.toss !== undefined && !same(decision(set.toss), decision(m.toss))) || (set.rules && !same(set.rules, m.rules)) || (set.teams && !same(shape(set.teams), shape(m.teams)))) {
           throw new HttpError(409, 'match_started', 'The match has started. Teams, overs, rules and the toss can’t change now, but names can.');
         }
       }
       if (m.status !== 'draft') this.#ready({ ...m, ...set });
-      const next = await this.models.Match.findOneAndUpdate({ _id: id }, { $set: set }, { returnDocument: 'after' }).lean();
+      // Another server may have tossed the coin since this one read the match.
+      const coin = set.toss !== undefined && { 'toss.side': m.toss?.side ?? { $exists: false } };
+      const next = await this.models.Match.findOneAndUpdate({ _id: id, ...coin }, { $set: set }, { returnDocument: 'after' }).lean();
+      if (!next) throw new HttpError(409, 'toss_done', 'The coin has been tossed. Load the match again to see it.');
+      this.#tell({ type: 'match', matchId: id });
+      return this.view(next, user);
+    });
+  }
+
+  /** Tosses the coin, once for each match. Asking again, for whatever reason, gets the same side. */
+  flip(id, user) {
+    return this.#settleToss(id, user, (m) => {
+      if (m.toss?.side) return null;
+      if (m.toss?.winner) throw new HttpError(409, 'toss_done', 'The toss has already been recorded.');
+      return { status: 'tossed', side: this.coin(), at: this.now() };
+    });
+  }
+
+  /** No toss: nobody won it and nobody chose. Whoever scores says who bats when the match starts. */
+  skipToss(id, user) {
+    return this.#settleToss(id, user, (m) => {
+      if (m.toss?.side) throw new HttpError(409, 'toss_done', 'The coin has been tossed, so the toss can’t be skipped now.');
+      return m.toss?.status === 'skipped' ? null : { status: 'skipped', at: this.now() };
+    });
+  }
+
+  /** `work` gives the new toss, or null when it is already as asked. */
+  async #settleToss(id, user, work) {
+    return this.#alone(id, async () => {
+      const m = await this.#own(id, user, 'Only the match admin can do the toss.');
+      const toss = work(m);
+      if (!toss) return this.view(m, user);
+      if (effective(await this.events(id)).some((e) => e.type === 'start')) throw new HttpError(409, 'match_started', 'The match has started, so the toss can’t change now.');
+      // The filter lets only one coin in, even from two servers at once.
+      const next = await this.models.Match.findOneAndUpdate({ _id: id, 'toss.side': { $exists: false } }, { $set: { toss } }, { returnDocument: 'after' }).lean();
+      if (!next) {
+        const now = await this.#load(id);
+        work(now); // a skip is refused; a second toss gets the side the first one showed
+        return this.view(now, user);
+      }
       this.#tell({ type: 'match', matchId: id });
       return this.view(next, user);
     });

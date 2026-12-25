@@ -1,5 +1,5 @@
 import { ballsLeft, build, oversBowled } from '../../../shared/community/engine.js';
-import { howOut, resultText } from '../../../shared/community/words.js';
+import { howOut, resultText, tossText } from '../../../shared/community/words.js';
 import { SECTORS, totals } from '../../../shared/community/wheel.js';
 import { publicEvent, setupOf } from './service.js';
 
@@ -22,7 +22,7 @@ export class CommunityAsk {
     const team = (id) => m.teams.find((t) => t.id === id).name;
     const name = (id) => s.people[id]?.name;
     if (has(/\b(overs?|rules?)\b.*\b(match|innings|side|limit|long)\b|how many overs|how long/)) return `${plural(m.overs, 'over')} an innings, ${s.size} a side.`;
-    if (has(/\btoss\b/)) return m.toss ? `${team(m.toss.winner)} won the toss and chose to ${m.toss.chose}.` : 'The toss hasn’t been recorded yet.';
+    if (has(/\btoss\b/)) return m.toss?.status === 'skipped' ? 'There was no toss for this match.' : `${tossText(m.toss, m.teams) ?? 'The toss hasn’t been recorded yet'}.`;
     const inn = s.innings.at(-1);
     if (!inn) return 'The match hasn’t started, so there is nothing to report yet.';
     const { batters, bowlers } = { batters: s.innings.flatMap((i) => i.batters.map((b) => ({ ...b, inn: i }))), bowlers: s.innings.flatMap((i) => i.bowlers.map((b) => ({ ...b, inn: i }))) };

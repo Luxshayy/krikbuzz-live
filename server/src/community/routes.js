@@ -21,6 +21,8 @@ export function communityRouter({ service, auth, limiter, ask }) {
   r.patch('/matches/:id', ...write, async (req, res) => res.json({ match: await service.change(req.params.id, req.user, parse(matchBody, req.body)) }));
   r.delete('/matches/:id', ...write, async (req, res) => { await service.remove(req.params.id, req.user); res.json({ ok: true }); });
   r.post('/matches/:id/publish', ...write, async (req, res) => res.json({ match: await service.publish(req.params.id, req.user) }));
+  r.post('/matches/:id/toss', ...write, async (req, res) => res.json({ match: await service.flip(req.params.id, req.user) }));
+  r.post('/matches/:id/toss/skip', ...write, async (req, res) => res.json({ match: await service.skipToss(req.params.id, req.user) }));
   r.post('/matches/:id/scoring', ...write, async (req, res) => res.json({ match: await service.takeOver(req.params.id, req.user) }));
   r.post('/matches/:id/events', ...write, async (req, res) => {
     const out = await service.score(req.params.id, req.user, parse(eventsBody, req.body));

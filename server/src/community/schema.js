@@ -37,7 +37,7 @@ const wicket = z.strictObject({
   out: id, by, end: z.enum(['striker', 'bowler']).optional(), prevented: flag, faces: z.enum(['new', 'other']).optional(),
 });
 const shapes = {
-  start: { openers: z.tuple([id, id]), bowler: id },
+  start: { openers: z.tuple([id, id]), bowler: id, bats: z.enum(['a', 'b']).optional() },
   ball: {
     kind: z.enum(['valid', 'wide', 'noball', 'dead']), striker: id, other: id.nullable().optional(), bowler: id,
     off: z.enum(['bat', 'body', 'none']).nullable().optional(), ran: whole(0, 20).optional(), short: whole(0, 20).optional(),

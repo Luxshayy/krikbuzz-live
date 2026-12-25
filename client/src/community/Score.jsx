@@ -364,22 +364,27 @@ function StartInnings({ match, state, onStart }) {
   const first = state.innings[0];
   const { toss } = match;
   const other = (id) => match.teams.find((t) => t.id !== id).id;
-  const bats = second ? first.bowling : toss && (toss.chose === 'bat' ? toss.winner : other(toss.winner));
+  const [chosen, setChosen] = useState(null); // who bats, when there was no toss to say so
+  const open = !second && toss?.status === 'skipped';
+  const bats = second ? first.bowling : open ? chosen : toss?.winner && (toss.chose === 'bat' ? toss.winner : other(toss.winner));
   const team = bats && teamOf(match, bats);
   const field = bats && teamOf(match, other(bats));
   const [openers, setOpeners] = useState([]);
   const [bowler, setBowler] = useState(null);
-  if (!team) return <div className="pad-panel"><h2>Record the toss first</h2><p className="muted">The app then knows who bats.</p>{match.you.owner ? <Button variant="primary" size="lg" wide to={`/community/${match.id}/setup?step=toss`}>Record the toss</Button> : <p>Ask the match admin to do it.</p>}</div>;
+  const side = open && <Pick label="Who bats first?" columns={2} value={chosen} onChange={(id) => { setChosen(id); setOpeners([]); setBowler(null); }} options={match.teams.map((t) => ({ id: t.id, text: t.name }))} />;
+  if (open && !team) return <div className="pad-panel start"><h2>There was no toss</h2>{side}</div>;
+  if (!team) return <div className="pad-panel"><h2>{toss?.side ? 'Who won the toss?' : 'The toss comes first'}</h2><p className="muted">{toss?.side ? `The coin landed on ${toss.side}. Say who won, and who bats first.` : 'Toss the coin, or skip it and choose who bats.'}</p>{match.you.owner ? <Button variant="primary" size="lg" wide to={`/community/${match.id}/setup?step=toss`}>Go to the toss</Button> : <p>Ask the match admin to do it.</p>}</div>;
   const pick = (id) => setOpeners(openers.includes(id) ? openers.filter((x) => x !== id) : [...openers, id].slice(-2));
   const ready = openers.length === 2 && bowler;
   const list = (t) => Object.values(state.people).filter((p) => p.team === t.id && !p.gone);
   return (
     <div className="pad-panel start">
       <h2>{second ? `${team.name} need ${state.target} to win` : `${team.name} bat first`}</h2>
+      {side}
       {second && <p className="muted">{teamOf(match, first.batting).name} made {first.runs}/{first.wickets} in {first.score.overs} overs. There are {plural(state.overs * 6, 'ball')} to get them.</p>}
       <Pick label="Two openers. The first you choose faces first" many value={openers} onChange={(l) => pick(l.find((x) => !openers.includes(x)) ?? openers.find((x) => !l.includes(x)))} options={list(team).filter((p) => !p.cannotBat).map((p) => ({ id: p.id, text: p.name, note: openers[0] === p.id ? 'faces first' : openers[1] === p.id ? 'other end' : undefined }))} />
       <Pick label={`First bowler for ${field.name}`} value={bowler} onChange={setBowler} options={list(field).map((p) => ({ id: p.id, text: p.name }))} />
-      <Button variant="primary" size="lg" wide disabled={!ready} onClick={() => onStart({ type: 'start', openers, bowler })}>{second ? 'Start the second innings' : 'Start the match'}</Button>
+      <Button variant="primary" size="lg" wide disabled={!ready} onClick={() => onStart({ type: 'start', openers, bowler, ...(open && { bats }) })}>{second ? 'Start the second innings' : 'Start the match'}</Button>
     </div>
   );
 }

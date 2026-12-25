@@ -8,7 +8,7 @@ A set-up and a numbered list of events. Every score, card, result and wheel is w
 
 | Event | Holds |
 |---|---|
-| `start` | The two openers (the first faces) and the first bowler |
+| `start` | The two openers (the first faces) and the first bowler. `bats` too, when the toss was skipped |
 | `ball` | `kind` (valid, wide, no-ball, dead); `striker`, `other`, `bowler`; `off` (bat, body, none); `ran`, `short`, `crossed`, `boundary` (4 or 6), `overthrow`, `deliberate`; `wicket {type, out, by, end}`; `next` batter |
 | `shot` | The ball's number, how it was met (hit, missed, left), and for a hit the angle, sector and distance |
 | `batter`, `bowler`, `swap`, `replace` | Who comes in, who bowls, who faces, who replaces whom |
@@ -47,6 +47,8 @@ A correction never erases anything, and a number is never used twice. If it woul
 The bowler gets the wicket for the first five in the first row, and no others. The new batter faces after every wicket except a run out or obstruction, where the ends decide. That holds even if the batters had crossed.
 
 ## Innings and results
+
+The toss decides who bats first. If it was skipped, the scorer chooses when starting the match, and no winner is recorded. A match can't start while the coin has landed but nobody has said who won.
 
 An innings ends when the overs are bowled, when one batter fewer than the side is out, when the target is passed, or when the scorer closes it. A win is by runs, or by wickets still in hand. Nothing after the winning run counts, except penalty runs. An abandoned match and one with no result name no winner.
 

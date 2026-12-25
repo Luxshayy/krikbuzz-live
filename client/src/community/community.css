@@ -242,7 +242,7 @@ body:has(.pad) :is(.top, .foot) { display: none; }
 .setup-step details .form { padding-top: var(--s2); }
 .two { display: grid; gap: var(--s4); }
 .setup-foot { position: sticky; bottom: 0; z-index: 1; display: flex; gap: var(--s2); margin-inline: calc(-1 * var(--gutter)); padding: var(--s3) var(--gutter) max(var(--s3), env(safe-area-inset-bottom)); background: var(--bg); }
-.setup-foot .primary { flex: 1; }
+.setup-foot .onward { flex: 1; }
 .setup .remove { justify-self: start; }
 .callout { padding: var(--s3) var(--s4); border-radius: var(--r-control); background: var(--bg-2); }
 .count { font-size: var(--t-2); }
@@ -313,3 +313,36 @@ body:has(.pad) :is(.top, .foot) { display: none; }
 .over-long > .num { min-width: 0; text-align: right; overflow-wrap: anywhere; }
 /* Moving by keyboard, nothing stops behind the bar at the bottom. */
 .setup-step :is(input, button, textarea, select, summary, a) { scroll-margin-bottom: 6rem; }
+
+/* The toss */
+.toss { display: grid; gap: var(--s5); }
+.toss-stage { display: grid; justify-items: center; gap: var(--s4); padding: var(--s4) var(--s4) var(--s5); border-radius: var(--r-surface); background: var(--surface); box-shadow: var(--shadow-1); text-align: center; }
+.toss-said h3 { font-family: var(--font-score); font-size: 2.5rem; font-weight: var(--w-score); line-height: 1.05; outline: none; }
+.toss-said p { max-width: 24rem; text-wrap: balance; }
+.toss-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); width: min(100%, 26rem); }
+.toss-acts > :only-child { grid-column: 1 / -1; }
+.toss-acts > * { padding-inline: var(--s2); white-space: nowrap; }
+.coin-ground { position: relative; display: grid; justify-items: center; align-items: end; width: 100%; height: 15.5rem; font-size: 7.5rem; padding-bottom: 1.25rem; perspective: 48rem; }
+.coin-ground::before { content: ''; position: absolute; bottom: 0; width: min(20rem, 100%); height: 3.25rem; border-radius: 50%; background: radial-gradient(closest-side, var(--turf) 45%, transparent); opacity: .55; }
+.coin-shadow { position: absolute; bottom: .9rem; width: .8em; height: .8rem; border-radius: 50%; background: radial-gradient(closest-side, var(--scrim), transparent); }
+.coin { position: relative; width: 1em; height: 1em; transform-style: preserve-3d; }
+.coin[data-side=tails] { transform: rotateX(180deg); }
+.coin > * { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; backface-visibility: hidden; }
+.coin > i { background: color-mix(in oklab, var(--o-six) 58%, var(--o-six-ink)); backface-visibility: visible; }
+.coin-face { transform: translateZ(.2rem); }
+.coin-face.tails { transform: rotateX(180deg) translateZ(.2rem); }
+.coin-face .metal { fill: color-mix(in oklab, var(--o-six) 88%, var(--o-six-ink)); stroke: color-mix(in oklab, var(--o-six) 58%, var(--o-six-ink)); stroke-width: 2; }
+.coin-face :is(.beads, .ring) { fill: none; stroke: color-mix(in oklab, var(--o-six) 58%, var(--o-six-ink)); }
+.coin-face .beads { stroke-width: 5; stroke-linecap: round; stroke-dasharray: .1 9.32; }
+.coin-face .ring { stroke-width: 1.5; }
+.coin-face .cut { fill: color-mix(in oklab, var(--o-six) 28%, var(--o-six-ink)); }
+.coin-face .lit { fill: color-mix(in oklab, light-dark(var(--surface), var(--text)) 65%, color-mix(in oklab, var(--o-six) 88%, var(--o-six-ink))); }
+.coin-word { font-family: var(--font-score); font-size: 34px; font-weight: var(--w-score); text-anchor: middle; }
+.toss-stage[data-skipped] .coin { opacity: .4; }
+@media (max-height: 46rem) {
+  .toss-stage { gap: var(--s3); padding-block: var(--s3) var(--s4); }
+  .coin-ground { height: 11.25rem; padding-bottom: .75rem; font-size: 5.5rem; }
+  .coin-shadow { bottom: .4rem; }
+  .toss-said h3 { font-size: 2.125rem; }
+}
+@media (max-height: 37rem) { .coin-ground { height: 8rem; font-size: 3.8rem; } }

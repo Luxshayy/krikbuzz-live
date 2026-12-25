@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { localRules, RULES, SETTINGS } from '../../../shared/community/settings.js';
+import { tossText } from '../../../shared/community/words.js';
 import { ConfirmDialog, Field } from '../components/Dialogs.jsx';
 import { Button, IconButton, Notice, Page, Problem, Skeleton } from '../components/ui.jsx';
 import { useAuth } from '../context/auth.jsx';
 import { api } from '../services/api.js';
 import { day, plural } from './model.js';
 import { Pick, Stepper, Switch } from './parts.jsx';
+import { TossStep } from './Toss.jsx';
 
 const STEPS = [['match', 'Match'], ['teams', 'Teams'], ['rules', 'Rules'], ['part', 'Your part'], ['toss', 'Toss'], ['review', 'Review']];
 const { text: LONG, players: SIZE, overs: OVERS } = SETTINGS;
@@ -17,7 +19,7 @@ const BLANK = { name: '', description: '', city: '', ground: '', startsAt: '', v
 const fromMatch = (m) => ({
   name: m.name, description: m.description, city: m.city, ground: m.ground, startsAt: local(m.startsAt), visibility: m.visibility,
   teams: m.teams.map((t, i) => ({ name: t.name === `Team ${'AB'[i]}` && !t.players.length ? '' : t.name, players: t.players })),
-  overs: m.overs ?? '', rules: { ...RULES, ...m.rules }, wheel: m.wheel, toss: m.toss ?? {}, you: { plays: m.you.plays, playerId: m.you.playerId },
+  overs: m.overs ?? '', rules: { ...RULES, ...m.rules }, wheel: m.wheel, toss: m.toss?.winner ? { winner: m.toss.winner, chose: m.toss.chose } : {}, you: { plays: m.you.plays, playerId: m.you.playerId },
 });
 
 function LogInFirst() {
@@ -52,13 +54,13 @@ function bodyOf(step, f) {
     case 'teams': return { teams: f.teams.map(trimmed) };
     case 'rules': return { overs: f.overs, rules: f.rules, wheel: f.wheel };
     case 'part': return { you: f.you };
-    case 'toss': return { toss: f.toss.winner && f.toss.chose ? f.toss : null };
+    case 'toss': return f.toss.winner && f.toss.chose ? { toss: f.toss } : null; // a coin or a skip is already saved
     default: return null;
   }
 }
 
 /** What is still missing in a step, in words, or null. */
-function missing(step, f) {
+function missing(step, f, m) {
   if (step === 'match') {
     if (!f.name.trim()) return 'Give the match a name.';
     if (!f.teams.every((t) => t.name.trim())) return 'Name both teams.';
@@ -71,7 +73,8 @@ function missing(step, f) {
     if (f.you.plays === null) return 'Choose how you will take part.';
     if (f.you.plays && !f.teams.some((t) => t.players.some((p) => p.id === f.you.playerId))) return 'Choose which player you are.';
   }
-  if (step === 'toss' && Boolean(f.toss.winner) !== Boolean(f.toss.chose)) return f.toss.winner ? 'Choose what they do first.' : 'Choose who won the toss.';
+  // Once the coin has landed, somebody won it. Before that, the toss can wait.
+  if (step === 'toss' && m?.toss?.side && !(f.toss.winner && f.toss.chose)) return f.toss.winner ? 'Choose whether they bat or bowl first.' : 'Choose who won the toss.';
   return null;
 }
 
@@ -103,11 +106,13 @@ function Wizard({ form, match }) {
   const line = useRef(null);
   useEffect(() => { const now = line.current.querySelector('[aria-current]'); line.current.scrollTo({ left: now.offsetLeft - 80 }); }, [step]);
   const published = m && m.status !== 'draft';
+  const tossed = Boolean(m?.toss?.winner || m?.toss?.status === 'skipped' || f.toss.chose); // nothing left to ask before the start
+  const waits = step === 'toss' && !m.toss;
   const show = (k) => { setError(null); setParams({ step: k }, { replace: true }); window.scrollTo(0, 0); };
 
   /** Each step is saved as it is finished, so a half-made match waits in your matches. */
   async function save(to) {
-    const lack = missing(step, f);
+    const lack = missing(step, f, m);
     if (lack && (to === null || steps.findIndex(([k]) => k === to) > at || published)) { setError(lack); return false; }
     setBusy(true);
     setError(null);
@@ -125,15 +130,15 @@ function Wizard({ form, match }) {
     } catch (e) { setError(e.message.replace(/^(\w+)(\.\d+)*(\.\w+)?: /, '')); return false; } finally { setBusy(false); }
   }
   async function publish() {
-    const lacks = STEPS.map(([k, t]) => [t, missing(k, f)]).find(([, x]) => x);
+    const lacks = STEPS.map(([k, t]) => [t, missing(k, f, m)]).find(([, x]) => x);
     if (lacks) { setError(`${lacks[0]}: ${lacks[1]}`); return; }
     setBusy(true);
     try {
       await api(`/community/matches/${m.id}/publish`, { method: 'POST', body: {} });
-      go(f.startsAt || !f.toss.winner ? `/community/${m.id}` : `/community/${m.id}/score`, { replace: true });
+      go(f.startsAt || !tossed ? `/community/${m.id}` : `/community/${m.id}/score`, { replace: true });
     } catch (e) { setError(e.message); setBusy(false); }
   }
-  const done = async () => { if (step === 'review' || await save(null)) go(params.get('step') === 'toss' && published ? `/community/${m.id}/score` : `/community/${m.id}`); };
+  const done = async () => { if (step === 'review' || await save(null)) go(params.get('step') === 'toss' && published && tossed ? `/community/${m.id}/score` : `/community/${m.id}`); };
 
   const Step = { match: MatchStep, teams: TeamsStep, rules: RulesStep, part: PartStep, toss: TossStep, review: Review }[step];
   return (
@@ -145,12 +150,12 @@ function Wizard({ form, match }) {
       <form className="form setup-step" noValidate onSubmit={(e) => { e.preventDefault(); if (step === 'review') { if (published) done(); else publish(); } else if (published || at === steps.length - 1) done(); else save(steps[at + 1][0]); }}>
         <h2 className="sr">{steps[at][1]}</h2>
         {started && <p className="muted">The match has started, so teams, overs and rules are fixed. A new name shows everywhere, past balls included.</p>}
-        <Step f={f} change={change} started={started} show={show} />
+        <Step f={f} change={change} started={started} show={show} match={m} onMatch={(x) => setM((was) => ({ ...x, started: was.started }))} />
         {error && <Problem>{error}</Problem>}
         <div className="setup-foot">
           {at > 0 && <Button size="lg" onClick={() => show(steps[at - 1][0])}>Back</Button>}
-          <Button type="submit" variant="primary" size="lg" busy={busy} disabled={busy}>
-            {published ? 'Save' : step === 'review' ? 'Create the match' : step === 'toss' && !f.toss.winner && !f.toss.chose ? 'Decide later' : 'Next'}
+          <Button type="submit" className="onward" variant={waits ? 'secondary' : 'primary'} size="lg" busy={busy} disabled={busy}>
+            {waits ? 'Decide later' : published ? (step === 'toss' ? 'Done' : 'Save') : step === 'review' ? 'Create the match' : 'Next'}
           </Button>
         </div>
         {m && !started && <Button variant="quiet" className="remove" onClick={() => setRemoving(true)}>Delete this match</Button>}
@@ -281,29 +286,15 @@ function PartStep({ f, change }) {
   );
 }
 
-function TossStep({ f, change }) {
-  const { toss } = f;
-  const other = toss.winner === 'a' ? 1 : 0;
-  const first = toss.winner && toss.chose && f.teams[toss.chose === 'bat' ? 1 - other : other].name;
-  return (
-    <>
-      <Pick label="Who won the toss?" columns={2} value={toss.winner} onChange={(winner) => change({ toss: { ...toss, winner } })} options={f.teams.map((t, i) => ({ id: 'ab'[i], text: t.name }))} />
-      <Pick label="They chose to" columns={2} value={toss.chose} onChange={(chose) => change({ toss: { ...toss, chose } })} options={[{ id: 'bat', text: 'Bat' }, { id: 'bowl', text: 'Bowl' }]} />
-      {first ? <p className="callout">{first} bat first. <button type="button" className="link" onClick={() => change({ toss: {} })}>Clear</button></p> : <p className="muted small">The toss can wait until the day. You’re asked again before the first ball.</p>}
-    </>
-  );
-}
-
-function Review({ f, show }) {
+function Review({ f, show, match }) {
   const rules = localRules(f.rules);
   const who = f.teams.flatMap((t) => t.players).find((p) => p.id === f.you.playerId);
-  const toss = f.toss.winner && f.toss.chose;
   const rows = [
     ['match', 'Match', <><b>{f.name}</b><br />{f.visibility === 'public' ? 'Public. Anyone can find it and read the players’ names.' : f.visibility === 'private' ? 'Private. Only people you invite can see it.' : missing('match', f)}<br />{f.startsAt ? day(f.startsAt) : 'Starts today'}{(f.ground || f.city) && `, ${[f.ground, f.city].filter(Boolean).join(', ')}`}</>],
     ...f.teams.map((t) => ['teams', t.name || 'Team', <>{t.players.length ? t.players.map((p) => `${p.name}${p.keeper ? ' (keeper)' : ''}${p.hand === 'left' ? ' (left-handed)' : ''}`).join(', ') : 'No players yet'}</>]),
     ['rules', 'Rules', <>{f.overs ? `${plural(f.overs, 'over')} an innings` : missing('rules', f)}. {rules.length ? 'The Laws of Cricket, with these local rules:' : 'The Laws of Cricket, with no local rules.'}{rules.length > 0 && <ul className="rules">{rules.map((r) => <li key={r}>{r}</li>)}</ul>}</>],
     ['part', 'You', <>{f.you.plays === null ? missing('part', f) : f.you.plays ? `Scoring, and playing as ${who?.name ?? '…'}` : 'Scoring only'}</>],
-    ['toss', 'Toss', <>{toss ? `${f.teams['ab'.indexOf(f.toss.winner)].name} won and chose to ${f.toss.chose}` : 'Not yet'}</>],
+    ['toss', 'Toss', <>{match.toss?.side && match.toss.winner ? `${match.toss.side === 'heads' ? 'Heads' : 'Tails'}. ` : ''}{match.toss?.status === 'skipped' ? 'Skipped. You choose who bats when the match starts.' : tossText(match.toss, match.teams) ?? 'Not yet. You can do it before the first ball.'}</>],
   ];
   const { problem } = sizes(f);
   return (

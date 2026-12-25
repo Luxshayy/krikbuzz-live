@@ -20,6 +20,8 @@ const match = new Schema({
   overs: { type: Number, default: null },
   rules: { type: Mixed, default: {} },
   wheel: { type: Boolean, default: true },
+  // null until it is settled, then { status: 'tossed' | 'done' | 'skipped', side?, at?, winner?, chose? }.
+  // `side` is what the coin showed. It is written once and never changes.
   toss: { type: Mixed, default: null },
   teams: { type: Mixed, required: true },
   members: { type: [Mixed], default: [] }, // { id, userId, name, roles, playerId, at }

@@ -1,6 +1,6 @@
 # What is verified, and what is not
 
-Last checked 25 December 2026, on one Windows laptop with a local MongoDB 7. All 425 tests pass there: 348 unit and 77 against the running app.
+Last checked 25 December 2026, on one Windows laptop with a local MongoDB 7. All 447 tests pass there: 356 unit and 91 against the running app.
 The version before the interface polish, `d74fc69` with 247 tests, also passed on GitHub's Linux runner.
 
 ## Tested against the real app and a real MongoDB
@@ -57,6 +57,7 @@ Checked in Microsoft Edge, headless, on the production build with a throwaway da
 | Every community page at 15 widths, 320 to 2560 px, with very long names | Nothing sticks out or is cut off, and no control is covered or too small. Half the pages were swept in light, half in dark |
 | Keyboard | Runs, direction, wicket, extras and undo without a mouse. A quick double tap counts once |
 | Reduced motion | Nothing animates |
+| The toss | Heads and tails, a triple press, a refresh and a Back in mid-air, no signal, a lost reply, skipping, reduced motion, sound on and off, and 10 screen sizes. 24 requests at once through two copies of the service gave one result: `community-toss.test.js` |
 | Five matches scored at once, 50 viewers, 40 s | 205 balls, none missed. Reached viewers in 60 ms (median), 324 ms at worst |
 | The main matches during that load | 32 of 32 contract checks, longest gap between balls 2.36 s |
 | Real Gemini | Three requests only, with made-up balls and no names. In the last, 9 of 10 lines were usable |

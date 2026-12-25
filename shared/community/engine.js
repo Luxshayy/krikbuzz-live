@@ -123,10 +123,12 @@ class Game {
     const { s, setup } = this;
     if (!['ready', 'break'].includes(s.status)) fail('already_started', 'This innings has started.');
     if (setup.teams.some((t) => t.players.length !== s.size) || s.size < 2) fail('unequal_teams', 'Both teams need the same number of players, two or more.');
-    if (!setup.toss) fail('no_toss', 'Record the toss first.');
     const [x, y] = setup.teams.map((t) => t.id);
-    const won = setup.toss.winner;
-    const firstUp = setup.toss.chose === 'bat' ? won : won === x ? y : x;
+    const won = setup.toss?.winner;
+    const skipped = setup.toss?.status === 'skipped';
+    if (!won && !skipped) fail('no_toss', 'Record the toss first.');
+    if (skipped && !s.innings.length && ![x, y].includes(e.bats)) fail('need_side', 'Choose who bats first.');
+    const firstUp = skipped ? e.bats : setup.toss.chose === 'bat' ? won : won === x ? y : x;
     const batting = s.innings.length ? this.inn.bowling : firstUp;
     const bowling = batting === x ? y : x;
     const penalties = this.pending[batting] ?? 0;

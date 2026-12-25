@@ -64,6 +64,8 @@ Separate from everything above. A private match is 404 to anyone outside it. No 
 | `POST /matches` | user | 201, a draft. Only `name` is needed. 10 a day |
 | `PATCH`, `DELETE /matches/:id` | match admin | Change it. Once it has started, only names and descriptions can change |
 | `POST /matches/:id/publish` | match admin | Checks that the set-up is complete, then opens the match |
+| `POST /matches/:id/toss` | match admin | Tosses the coin, once. Every repeat returns the same side |
+| `POST /matches/:id/toss/skip` | match admin | No toss. Refused once the coin has been tossed |
 | `POST /matches/:id/scoring` | match admin, scorer | Take over the scoring |
 | `POST /matches/:id/events` | whoever is scoring | `{base, events:[{id, event}]}`, at most 20. Returns `{accepted, seq, refused?}` |
 | `GET`, `POST /matches/:id/invites` | match admin | Links for a `scorer`, `player` or `viewer`. The secret is shown once |
@@ -74,6 +76,16 @@ Separate from everything above. A private match is 404 to anyone outside it. No 
 | `GET /reports`, `POST /reports/:id/hide`, `/keep` | site admin | Hide a reported match, or leave it |
 
 `base` is the last event number the scorer knew. If the match has moved on, the answer is 409 `out_of_date` with the right number. 409 `not_scoring` means somebody else has taken over. 422 means the rules refuse the event, with the reason. An `id` sent twice counts once.
+
+`match.toss` is `null` until something happens. Then its `status` says what:
+
+| `status` | Also holds |
+|---|---|
+| `tossed` | `side` (heads or tails) and `at`. Nobody has said who won yet |
+| `done` | `winner` (a or b) and `chose` (bat or bowl), sent with `PATCH {toss: {winner, chose}}`. `side` and `at` too, if the coin was tossed here |
+| `skipped` | `at` only |
+
+409 `toss_done` means the coin has already been tossed or the toss recorded, and 409 `match_started` that it is too late. A `PATCH` can't set or clear the side.
 
 ### WebSocket: `/ws/community`
 

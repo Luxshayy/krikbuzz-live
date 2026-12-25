@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { localRules } from '../../../shared/community/settings.js';
-import { resultText } from '../../../shared/community/words.js';
+import { resultText, tossText } from '../../../shared/community/words.js';
 import { Kit } from '../components/icons.jsx';
 import { Total } from '../components/Scoreboard.jsx';
 import { Tabs } from '../components/Tabs.jsx';
@@ -138,7 +138,7 @@ function Watching({ id, live, v, w }) {
 function Position({ match, state }) {
   const inn = state.innings.at(-1);
   if (state.result) return <p className="equation"><b>{resultText(state.result, match.teams)}.</b></p>;
-  if (!inn) return <p className="equation"><b>{match.startsAt ? day(match.startsAt) : 'Not started yet'}</b> {match.toss && <span className="muted">{teamOf(match, match.toss.winner).name} won the toss and chose to {match.toss.chose}</span>}</p>;
+  if (!inn) return <p className="equation"><b>{match.startsAt ? day(match.startsAt) : 'Not started yet'}</b> {match.toss && <span className="muted">{tossText(match.toss, match.teams)}</span>}</p>;
   const c = chase(state, ballsLeft(state));
   if (c) return <p className="equation"><b>{c.need} needed from {plural(c.left, 'ball')}</b> <span className="muted num">{teamOf(match, state.innings[0].batting).name} {state.innings[0].runs}/{state.innings[0].wickets}</span></p>;
   if (inn.ended) return <p className="equation"><b>{teamOf(match, inn.bowling).name} need {state.target} to win.</b></p>;
@@ -260,7 +260,7 @@ function Details({ match, live, state }) {
         <div><dt>Status</dt><dd>{{ upcoming: 'Upcoming', live: 'Live', completed: 'Completed', draft: 'Not finished' }[match.status]}</dd></div>
         {match.startsAt && <div><dt>Starts</dt><dd>{day(match.startsAt)}</dd></div>}
         <div><dt>Length</dt><dd>{plural(match.overs, 'over')} an innings, {state.size} a side</dd></div>
-        <div><dt>Toss</dt><dd>{match.toss ? `${teamOf(match, match.toss.winner).name} chose to ${match.toss.chose}` : 'Not recorded yet'}</dd></div>
+        <div><dt>Toss</dt><dd>{match.toss?.status === 'skipped' ? 'Skipped' : <>{match.toss?.side && match.toss.winner && `${match.toss.side === 'heads' ? 'Heads' : 'Tails'}. `}{tossText(match.toss, match.teams) ?? 'Not yet'}</>}</dd></div>
         {(match.city || match.ground) && <div><dt>Where</dt><dd>{[match.ground, match.city].filter(Boolean).join(', ')}</dd></div>}
         <div><dt>Who can watch</dt><dd>{match.visibility === 'public' ? 'Anyone' : 'Only people invited'}</dd></div>
       </dl>

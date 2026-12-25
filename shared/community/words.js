@@ -4,6 +4,14 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const nameIn = (people) => (id) => (id === 'sub' ? 'a substitute' : people[id]?.name ?? 'someone');
 
+/** How the toss went, or null while nothing has happened. */
+export function tossText(toss, teams) {
+  if (!toss) return null;
+  if (toss.status === 'skipped') return 'No toss';
+  if (!toss.winner) return `The coin landed on ${toss.side}`;
+  return `${teams.find((t) => t.id === toss.winner).name} won the toss and chose to ${toss.chose}`;
+}
+
 /** Who stands behind each stand-in of an AI line. */
 export const ROLES = {
   '[batter]': (b) => b.striker,
