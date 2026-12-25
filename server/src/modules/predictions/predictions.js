@@ -39,6 +39,8 @@ export class PredictionService {
     if (status === 'locked') throw locked();
 
     const key = { matchId, loop: state.loop, innings, over, userId: user._id };
+    // First somewhere for the points to go: settling only adds to a row that is there.
+    await LeaderboardEntry.updateOne({ matchId, userId: user._id }, { $setOnInsert: { name: user.name } }, { upsert: true });
     let doc;
     try {
       doc = await Prediction.create({ ...key, bucket });
@@ -54,7 +56,6 @@ export class PredictionService {
       await Prediction.deleteOne({ _id: doc._id, status: 'pending' });
       throw locked();
     }
-    await LeaderboardEntry.updateOne({ matchId, userId: user._id }, { $setOnInsert: { name: user.name } }, { upsert: true });
     return view(doc);
   }
 

@@ -1,10 +1,15 @@
 import { z } from 'zod';
 import { ChatMessage } from '../../database/models.js';
-import { HttpError, parse } from '../../common/errors.js';
+import { canBeSeen, HttpError, parse } from '../../common/errors.js';
 import { enforceLimit } from '../../common/rateLimit.js';
 
-const body = z.object({ text: z.string().trim().min(1, 'write a message first').max(280, 'must be at most 280 characters') });
+const body = z.object({ text: z.string().trim().min(1, 'write a message first').max(280, 'must be at most 280 characters').refine(canBeSeen, 'write a message first') });
 const view = (m) => ({ id: String(m._id), userId: String(m.userId), name: m.name, text: m.text, at: m.createdAt });
+
+/** What was said since a moment, oldest first, for an instance that couldn't hear the others. */
+export async function chatSince(matchId, since) {
+  return (await ChatMessage.find({ matchId, status: 'approved', createdAt: { $gte: since } }).sort({ _id: 1 }).limit(200).lean()).map(view);
+}
 
 export class ChatService {
   constructor({ bus, limiter, moderator }) {

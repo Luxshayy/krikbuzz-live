@@ -2,9 +2,9 @@ import { HttpError } from '../common/errors.js';
 
 /*
  * Whole words only, and short on purpose. The chat's filter refuses real names such as
- * "MC Sharma", "Erik Lund" and "BC United". What gets past this can be reported and hidden.
+ * "MC Sharma", "Erik Lund", "Niki Lauda" and "BC United". What gets past this can be reported and hidden.
  */
-const ABUSE = new Set(['fuck', 'fucker', 'fucking', 'motherfucker', 'shit', 'bitch', 'bastard', 'cunt', 'asshole', 'arsehole', 'whore', 'slut', 'faggot', 'nigger', 'nigga', 'retard', 'rapist', 'madarchod', 'behenchod', 'bhenchod', 'chutiya', 'chutiye', 'bhosdike', 'bhosdi', 'gandu', 'randi', 'lauda', 'lavda']);
+const ABUSE = new Set(['fuck', 'fucker', 'fucking', 'motherfucker', 'shit', 'bitch', 'bastard', 'cunt', 'asshole', 'arsehole', 'whore', 'slut', 'faggot', 'nigger', 'nigga', 'retard', 'rapist', 'madarchod', 'behenchod', 'bhenchod', 'chutiya', 'chutiye', 'bhosdike', 'bhosdi', 'gandu', 'lavda']);
 const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', '@': 'a', $: 's' };
 
 export function isAbusive(text) {

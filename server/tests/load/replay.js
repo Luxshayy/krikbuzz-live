@@ -20,7 +20,7 @@ async function fans(url, count, target) {
   let bad = 0;
   let bytes = 0;
   const done = () => { console.log(JSON.stringify({ finished: times.length, slowestMs: times.at(-1) ?? null, bad, bytes })); process.exit(); };
-  setTimeout(done, 90_000);
+  setTimeout(done, 300_000); // a busy laptop can need minutes; whoever isn't done by then counts as unfinished
   for (let i = 0; i < count; i += 1) {
     let last = 0;
     new WebSocket(`${url}&since=0`).on('message', (raw) => {
@@ -70,13 +70,16 @@ async function main(count, total) {
     execFile(process.execPath, [import.meta.filename, 'fans', url, n, total], (err, stdout) => resolve(JSON.parse(stdout)));
   })));
   const sum = (k) => out.reduce((n, o) => n + o[k], 0);
+  const finished = sum('finished');
+  const ok = finished === count && !sum('bad');
   console.log({
-    history: total, fans: count, finished: sum('finished'), slowestReplayMs: Math.max(...out.map((o) => o.slowestMs)), outOfOrder: sum('bad'),
+    history: total, fans: count, finished, slowestReplayMs: finished === count ? Math.max(...out.map((o) => o.slowestMs)) : 'not everyone finished', outOfOrder: sum('bad'),
     megabytesSent: Math.round(sum('bytes') / 1e6), liveLagMs: { calm, duringReplay: report() },
   });
+  console.log(ok ? 'PASS' : 'FAIL');
   await rt.close();
   await mongo.stop();
-  process.exit();
+  process.exit(ok ? 0 : 1);
 }
 
 const [first, ...rest] = process.argv.slice(2);

@@ -111,6 +111,34 @@ it('the unique index refuses a duplicate seq', async () => {
   await expect(Ball.create(d)).rejects.toMatchObject({ code: 11000 });
 });
 
+it('a viewer who stops reading is let go, holds nobody up, and gets everything on returning', async () => {
+  const from = await seqNow();
+  const [slow, ...others] = range(1, 6).map(() => t.ws('matchId=demo'));
+  await until(() => [slow, ...others].every((c) => c.all.some((m) => m.type === 'welcome')));
+  slow.ws._socket.pause();
+  const peak = [];
+  // Far more than the network itself will hold: the rest can only wait in the server's memory.
+  const flood = (i) => t.bus.publish({ type: 'chat', matchId: 'demo', message: { id: `flood-${i}`, text: 'x'.repeat(200_000) } });
+  for (let i = 0; i < 60; i += 1) {
+    flood(i);
+    peak.push(Math.max(0, ...[...t.hub.wss.clients].map((ws) => ws.bufferedAmount)));
+    await new Promise((r) => { setImmediate(r); });
+    if (i % 10 === 0) await t.bowl(1);
+  }
+  await until(() => t.hub.viewers('demo') === 5);
+  expect(Math.max(...peak)).toBeLessThan(1_000_000 + 2 * 200_100); // the limit, plus the messages of one turn
+  const end = await seqNow();
+  await until(() => others.every((c) => c.seqs.at(-1) === end));
+  others.forEach((c) => expect(c.seqs).toEqual(range(from + 1, end)));
+  const lag = others.flatMap((c) => c.balls.map((b) => b.receivedAt - b.ts));
+  expect(Math.max(...lag)).toBeLessThan(1000);
+  slow.close();
+  const back = t.ws(`matchId=demo&since=${from}`);
+  await until(() => back.seqs.at(-1) === end);
+  expect(back.seqs).toEqual(range(from + 1, end));
+  [back, ...others].forEach((c) => c.close());
+});
+
 describe('protocol edges', () => {
   it('closes unknown matches and other paths', async () => {
     expect(await t.ws('matchId=ghost').closed).toBe(4404);

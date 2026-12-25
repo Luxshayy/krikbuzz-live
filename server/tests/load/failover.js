@@ -20,10 +20,18 @@ const match = () => db.collection('matches').findOne({ _id: 'demo' }, { projecti
 
 const servers = [];
 const boots = [];
+let quits = 0; // times a new server gave up by itself
+let stopping = false;
 async function boot(i) {
   const t = Date.now();
   const env = { ...process.env, NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(40), PORT: String(BASE_PORT + i), MONGODB_URI: uri, LOG_LEVEL: 'error', AI_PROVIDER: 'none', ADMIN_EMAIL: 'admin@test.example', ADMIN_PASSWORD: 'admin-test-pass' };
-  servers[i] = spawn(process.execPath, ['dist/server.js'], { env, stdio: 'inherit' });
+  // Like a supervisor, start it again if it quits by itself: a busy machine can be slow to free the killed one's port.
+  const start = () => {
+    const child = spawn(process.execPath, ['dist/server.js'], { env, stdio: ['ignore', 'inherit', 'ignore'] });
+    servers[i] = child;
+    child.on('exit', (code) => { if (code && servers[i] === child && !stopping) { quits += 1; setTimeout(start, 250); } });
+  };
+  start();
   await until(() => fetch(`http://127.0.0.1:${BASE_PORT + i}/api/health`).then((r) => r.ok, () => false));
   boots.push(Date.now() - t);
 }
@@ -32,7 +40,6 @@ const fans = [];
 const reconnectMs = []; // from losing the connection to having a new one
 const noticeMs = []; // from the kill to the fan's socket closing
 let killedAt = 0;
-let stopping = false;
 function open(fan) {
   // Fans who have seen nothing ask for everything; the rest resume.
   const ws = new WebSocket(`ws://127.0.0.1:${BASE_PORT + fan.home}/ws?matchId=demo&since=${fan.last}`);
@@ -82,6 +89,19 @@ await wait(3000); // back to the normal beat before timing anything
 fans.forEach((f) => { f.arrivals = []; });
 const timedFrom = (await match()).seq;
 
+// Is a long gap the server's doing, or did the whole machine stand still? Next to it, time a trivial write and a timer.
+const probes = [];
+(async () => {
+  while (!stopping) {
+    const at = Date.now();
+    await db.collection('probe').updateOne({ _id: 1 }, { $set: { at } }, { upsert: true });
+    const written = Date.now();
+    await wait(50);
+    probes.push({ at, end: Date.now(), writeMs: written - at, timerLateMs: Date.now() - written - 50 });
+  }
+})();
+const worstProbe = (from, to) => { const p = probes.filter((x) => x.end >= from && x.at <= to); return { trivialWriteMs: Math.max(0, ...p.map((x) => x.writeMs)), timerLateMs: Math.max(0, ...p.map((x) => x.timerLateMs)) }; };
+
 const recovery = [];
 for (let k = 0; k < kills; k += 1) {
   await wait(3000 + Math.random() * 2500);
@@ -102,20 +122,21 @@ stopping = true;
 
 const end = (await match()).seq;
 await until(() => fans.every((f) => f.last >= end));
-const balls = await db.collection('balls').find().sort({ seq: 1 }).toArray();
+const balls = await db.collection('balls').find({ matchId: 'demo' }).sort({ seq: 1 }).toArray();
 const timed = balls.slice(timedFrom);
 const gaps = timed.slice(1).map((b, n) => b.ts - timed[n].ts);
 const seen = fans.flatMap((f) => f.arrivals.slice(1).map((a, n) => ({ ms: a.at - f.arrivals[n].at, seq: a.seq, lateBy: [f.arrivals[n].late, a.late], moved: a.moved !== f.arrivals[n].moved })))
   .sort((a, b) => b.ms - a.ms);
 const stayed = seen.filter((g) => !g.moved);
 const report = {
-  instances, burst, kills: recovery.length, balls: balls.length,
+  instances, burst, kills: recovery.length, quitsByThemselves: quits, balls: balls.length,
   logContiguous: balls.every((b, n) => b.seq === n + 1),
   fansWithMissingRepeatedOrReorderedBalls: fans.filter((f) => f.bad.length || f.last < end).length,
   slowestMs: { toNoticeTheKill: Math.max(...noticeMs), toReconnect: Math.max(...reconnectMs) },
   badJumps: fans.flatMap((f) => f.bad).slice(0, 6),
   reconnects: fans.reduce((n, f) => n + f.reconnects, 0),
   killToNextBallMs: recovery, longestGapBetweenBallsMs: Math.max(...gaps), gapsOver3s: gaps.filter((g) => g > 3000).length,
+  machine: { wholeRun: worstProbe(0, Infinity), duringLongGaps: timed.slice(1).flatMap((b, n) => (gaps[n] > 3000 ? [{ gapMs: gaps[n], ...worstProbe(+timed[n].ts, +b.ts + 1000) }] : [])) },
   longestGapFanSawMs: { stayedConnected: stayed[0].ms, serverKilled: seen.find((g) => g.moved)?.ms ?? null }, worst: [seen[0], stayed[0]], bootMs: { min: Math.min(...boots), max: Math.max(...boots) },
 };
 console.log(JSON.stringify(report));

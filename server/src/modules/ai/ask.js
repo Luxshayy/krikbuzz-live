@@ -2,13 +2,13 @@ import { z } from 'zod';
 import { Ball } from '../../database/models.js';
 import { currentInnings, formatOvers, runRate, scoreOf, teamOf } from '../cricket/engine.js';
 import { describe } from './commentary.js';
-import { isGrounded, numbersIn, rosterWords } from './grounding.js';
+import { rewords } from './grounding.js';
 
 /**
  * Ask the match. The model never supplies a statistic:
  *   1. pick a query (rules first, the LLM only when the rules don't fit)
  *   2. code runs that query on stored data and writes a correct sentence
- *   3. the LLM may reword it; any changed number or name discards the rewording
+ *   3. the LLM may reword it; if that changes, adds or loses anything, the sentence from 2 is used
  * A question that maps to no query is refused.
  */
 export const REFUSAL = "I can't answer that from this match's data. Try the score, a player, a bowler, an over or a partnership.";
@@ -28,7 +28,11 @@ const inningsFor = (state, args) => {
   return state.innings;
 };
 
-const bowlersFor = (state, args) => (args.team ? state.innings.filter((i) => i.bowlingId === args.team) : inningsFor(state, args)).flatMap((i) => i.bowlers);
+const bowledIn = (state, args) => (args.team ? state.innings.filter((i) => i.bowlingId === args.team) : inningsFor(state, args));
+const bowlersFor = (state, args) => bowledIn(state, args).flatMap((i) => i.bowlers);
+
+/** Only this match, and only balls that are official: a newer one may already be stored. */
+const ballsBefore = ({ matchId, seq }, state, count) => Ball.find({ matchId, loop: state.loop, seq: { $lte: seq } }).sort({ seq: -1 }).limit(count).lean();
 
 const QUERIES = {
   score(state, args) {
@@ -36,6 +40,9 @@ const QUERIES = {
     if (!wanted) return 'That innings has not started yet.';
     const s = scoreOf(state, wanted);
     return `${s.team} ${wanted.ended ? 'finished on' : 'are'} ${s.runs}/${s.wickets} ${wanted.ended ? 'from' : 'after'} ${s.overs} overs.`;
+  },
+  totals(state) {
+    return `${joined(state.innings.map((i) => { const s = scoreOf(state, i); return `${s.team} ${i.ended ? 'finished on' : 'are on'} ${s.runs}/${s.wickets}`; }))}.`;
   },
   run_rate(state) {
     const s = scoreOf(state);
@@ -48,6 +55,12 @@ const QUERIES = {
     if (s.target === null) return `${s.team} are batting first, so there is no target yet.`;
     return `${s.team} need ${plural(s.required, 'run')} from ${plural(s.ballsLeft, 'ball')}, chasing ${s.target}.`;
   },
+  required_rate(state) {
+    const s = scoreOf(state);
+    if (state.result) return `${state.result.text}.`;
+    if (s.target === null) return `${s.team} are batting first, so there is no required rate yet.`;
+    return `${s.team} need ${s.requiredRate} an over: ${plural(s.required, 'run')} from ${plural(s.ballsLeft, 'ball')}.`;
+  },
   current_over(state) {
     const inn = currentInnings(state);
     const s = scoreOf(state);
@@ -55,10 +68,15 @@ const QUERIES = {
     const bowler = inn.bowlers.find((b) => b.id === inn.bowlerId).name;
     return `Over ${inn.overs.length + 1} is in progress (${s.overs}). ${bowler} has gone for ${plural(inn.over.runs, 'run')} in it so far.`;
   },
-  async last_ball(state, _args, matchId) {
-    const ball = await Ball.findOne({ matchId }).sort({ seq: -1 }).lean();
+  async last_ball(state, _args, at) {
+    const [ball] = await ballsBefore(at, state, 1);
     if (!ball) return 'No ball has been bowled yet.';
     return `Ball ${ball.data.label}, ${ball.data.bowler.name} to ${ball.data.batter.name}: ${describe(ball.data)}.`;
+  },
+  async recent_balls(state, args, at) {
+    const balls = (await ballsBefore(at, state, Math.min(12, args.balls || 6))).reverse();
+    if (!balls.length) return 'No ball has been bowled yet.';
+    return `The last ${balls.length === 1 ? 'ball' : `${balls.length} balls`}, oldest first: ${balls.map((b) => `${b.data.label} ${describe(b.data)}`).join('; ')}.`;
   },
   over_summary(state, args) {
     const inn = (args.innings || args.team ? inningsFor(state, args)[0] : currentInnings(state));
@@ -81,8 +99,7 @@ const QUERIES = {
     return `${top[0].name} of ${top[0].team} is the top scorer with ${batLine(top[0])}.`;
   },
   top_wicket_taker(state, args) {
-    const inns = args.team ? state.innings.filter((i) => i.bowlingId === args.team) : inningsFor(state, args);
-    const rows = inns.flatMap((i) => i.bowlers);
+    const rows = bowlersFor(state, args);
     const best = Math.max(0, ...rows.map((b) => b.wickets));
     if (!best) return 'No bowler has taken a wicket yet.';
     const top = rows.filter((b) => b.wickets === best);
@@ -144,7 +161,6 @@ const QUERIES = {
   },
   extras(state, args) {
     const inn = inningsFor(state, args).at(-1);
-    if (!inn) return 'That innings has not started yet.';
     const e = inn.extras;
     return `${teamOf(state, inn.teamId).name} have received ${e.wides + e.noBalls + e.byes + e.legByes} extras: ${e.wides} wides, ${e.noBalls} no-balls, ${e.byes} byes and ${e.legByes} leg byes.`;
   },
@@ -163,13 +179,23 @@ const QUERIES = {
   },
 };
 
+// Asked about an innings, or a side, that hasn't had its turn.
+const TURNS = { top_wicket_taker: bowledIn, expensive_bowler: bowledIn, economical_bowler: bowledIn, top_scorer: inningsFor, over_summary: inningsFor, best_over: inningsFor, boundaries: inningsFor, extras: inningsFor, best_partnership: inningsFor };
+for (const [name, turns] of Object.entries(TURNS)) {
+  const say = QUERIES[name];
+  QUERIES[name] = (state, args) => (turns(state, args).length ? say(state, args) : 'That innings has not started yet.');
+}
+
 const RULES = [
+  [/\b(both|totals|scores)\b/, 'totals'],
   [/\b(top|highest|leading|best|most)\b.*\b(scorer|score|batter|batsman|batting|runs)\b|\bscored (the )?most\b/, 'top_scorer'],
   [/\b(most|top|leading|best|highest)\b.*\b(wickets?|bowler|bowling|wicket[- ]taker)\b/, 'top_wicket_taker'],
   [/\b(best|biggest|highest|largest)\b.*\b(partnership|stand)\b/, 'best_partnership'],
   [/\b(most expensive|biggest|best|highest)\b.*\bover\b/, 'best_over'],
   [/\b(last|latest|previous|recent)\b.*\bwicket\b|\bwho (got|was) out\b/, 'last_wicket'],
   [/\b(last|latest|previous)\b.*\b(ball|delivery)\b/, 'last_ball'],
+  [/\b(last|latest|previous|recent)\b.*\bballs\b/, 'recent_balls'],
+  [/\b(required|asking|need|needed)\b.*\brate\b|\brrr\b/, 'required_rate'],
   [/\b(last|previous)\b.*\bover\b|\bover (number )?\d+\b|\b\d+(st|nd|rd|th) over\b/, 'over_summary'],
   [/\b(required|need|needed|needs|target|chasing|chase)\b/, 'target'],
   [/\b(run ?rate|rr|crr)\b/, 'run_rate'],
@@ -186,7 +212,7 @@ const RULES = [
 
 // The rules only apply when every word is one we understand. "Top scorer of the
 // 2011 World Cup" must not be answered with this match's top scorer.
-const KNOWN = new Set(`a an and are at ball balls bat batter batters batsman batsmen batting best biggest boundaries bowled bowler bowlers bowling by chase chasing
+const KNOWN = new Set(`big both totals scores teams asking fallen few rrr a an and are at ball balls bat batter batters batsman batsmen batting best biggest boundaries bowled bowler bowlers bowling by chase chasing
 crease current currently delivery did do does expensive extras far figures first for fours from game get got had happened has have highest how in innings is it
 largest last latest leading live made many match me most much need needed needs now number of off on out over overs partnership please previous rate
 recent required result right rr crr runrate run runs scored score scorer scorers second show sixes so stand strike taken taker take tell target team the their there they this
@@ -225,6 +251,11 @@ export function readQuestion(question, state) {
     args.over = Number(over[1] ?? over[2]);
     words.forEach((w, i) => parseInt(w, 10) === args.over && used.add(i));
   }
+  const balls = text.match(/\b(?:last|previous|recent) (\d{1,2}) balls\b/);
+  if (balls) {
+    args.balls = Number(balls[1]);
+    words.forEach((w, i) => w === balls[1] && used.add(i));
+  }
   const unknown = words.filter((w, i) => !used.has(i) && !KNOWN.has(w));
   return { text, args, unknown };
 }
@@ -239,8 +270,8 @@ export function matchRule(question, state) {
 
 // What each query answers, so the model can match slang to it.
 const MEANINGS = {
-  score: "a team's runs and wickets", run_rate: 'how fast the batting side is scoring', target: 'runs still needed to win and balls left',
-  current_over: 'the over in progress', last_ball: 'what happened on the latest ball', over_summary: 'runs and wickets in one given or the last over',
+  score: "a team's runs and wickets", totals: "both teams' totals", run_rate: 'how fast the batting side is scoring', target: 'runs still needed to win and balls left', required_rate: 'runs an over still needed to win',
+  current_over: 'the over in progress', last_ball: 'what happened on the latest ball', recent_balls: 'what happened on the last few balls, one by one', over_summary: 'runs and wickets in one given or the last over',
   best_over: 'the over that went for most runs', top_scorer: 'the batter with most runs, the best or hardest-hitting batter so far',
   top_wicket_taker: 'the bowler with most wickets, the best bowler so far', expensive_bowler: 'the bowler who has conceded most runs, been hit most',
   economical_bowler: 'the bowler conceding fewest runs an over, the tightest', player: 'how one named player has done', at_crease: 'who is batting now',
@@ -306,11 +337,7 @@ export class AskService {
       validate: phraseOut, timeoutMs: 4000,
     });
     const text = out.answer.trim();
-    const keep = [...numbersIn(sentence)];
-    const kept = numbersIn(text);
-    const names = state.teams.flatMap((t) => t.players.map((p) => p.name)).filter((n) => sentence.includes(n));
-    const ok = keep.every((n) => kept.has(n)) && isGrounded(text, sentence, { roster: rosterWords(state.teams), mustKeep: names });
-    return ok ? text : null;
+    return rewords(text, sentence, { people: state.teams.flatMap((t) => t.players.map((p) => p.name)), teams: state.teams.map((t) => t.name) }) ? text : null;
   }
 
   async answer(match, question) {
@@ -318,7 +345,7 @@ export class AskService {
     let route = matchRule(question, state);
     if (!route) route = await this.#route(question, state).catch(() => null);
     if (!route) return { answer: REFUSAL, answered: false, asOfSeq: seq };
-    const fact = await QUERIES[route.query](state, route.args, matchId);
+    const fact = await QUERIES[route.query](state, route.args, { matchId, seq });
     const worded = await this.#phrase(question, fact, state).catch(() => null);
     return { answer: worded ?? fact, answered: true, query: route.query, fact, wordedBy: worded ? 'ai' : 'rules', asOfSeq: seq };
   }

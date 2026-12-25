@@ -63,7 +63,8 @@ export function Feed({ balls }) {
   const now = useRef(latest);
   now.current = latest;
   useEffect(() => {
-    const watch = new IntersectionObserver(([e]) => setHeld(!e.isIntersecting && e.boundingClientRect.top < 0 ? now.current : null), { rootMargin: '-100px 0px 0px' });
+    // Everything below counts as on screen, so a jump straight past the start (End, the scrollbar, a restored page) is noticed too.
+    const watch = new IntersectionObserver(([e]) => setHeld(e.isIntersecting ? null : now.current), { rootMargin: '-100px 0px 1000000px' });
     watch.observe(top.current);
     return () => watch.disconnect();
   }, []);

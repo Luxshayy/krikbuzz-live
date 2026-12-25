@@ -54,10 +54,11 @@ erDiagram
 - **Locking:** the state is read, the prediction is inserted, then the state is read again. If the over started in between, the prediction is withdrawn.
 - **Scoring:** the over result is written before its last ball becomes visible, so there is always a record to work from. Marking a prediction scored and adding its points happen in one transaction, so a retry can't pay twice.
 
+- **Somewhere for the points:** the fan's leaderboard row is created before the prediction, because scoring only adds to a row that exists.
+
 ## Walkthrough answers
 
-**How does a reconnecting fan get missed balls?**
-The client keeps one number, the last `seq`. It reconnects with `since=<seq>`. The hub sends everything after it, from memory for the last 600 balls, and before that from shared pages of 500 that are read from MongoDB once. The client joins the live set only in a synchronous check that it has reached the room's latest ball. Node runs one thing at a time, so nothing can slip in between. If a client ever sees a gap, it reconnects.
+How a fan gets missed balls, how the AI is kept from inventing, and what breaks first at 100,000 fans are answered in [walkthrough.md](evaluation/walkthrough.md). The questions below go further.
 
 **Can a huge replay slow the live match?**
 It did in our first version: 50 fans fetching a day of history delayed live balls by over 5 s. Now old pages are encoded once and shared, and only one replaying fan sends a chunk of 50 balls per event-loop turn. Results are in [verification.md](verification.md).
@@ -68,13 +69,6 @@ The unique index on `(matchId, seq)` lets one insert win, whoever tries. The los
 **Can a fan get the same ball twice?**
 Not on one connection. A fan who moves to an instance that hasn't heard of the latest balls yet could once be rewound and sent them again. Now that instance checks the database before choosing where to start.
 
-**How is the AI stopped from inventing stats?**
-It never supplies one.
-- *Ask the match:* the model may choose which stored query fits. Code runs the query and writes the sentence. The model may reword it, but a changed or missing number, or a new name, throws the rewording away. Anything that fits no query is refused.
-- *Commentary:* the model sees only that ball's facts. A line is replaced if it has a number or name that isn't there, claims an event or a kind of dismissal that didn't happen, or describes something we never recorded, such as where the ball went.
-- *Tested* with scripted wrong answers and with live Gemini. Results are in [verification.md](verification.md).
-- *Limit:* the checks cover numbers, names, events and a list of cricket details. A vague, harmless flourish can still get through.
-
 **Can predictions be manipulated?**
 The server decides what is open, from committed state. The client sends only a bucket.
 
@@ -82,19 +76,13 @@ The server decides what is open, from committed state. The client sends only a b
 No ball can commit, so none is shown. Connected fans keep their screen, the simulator retries every beat, and play resumes at the next seq.
 
 **What if the simulator restarts?**
-State is in the match document, so it carries on from the next ball. With two instances there is no lease to wait for: each standby watches the time since the last ball, by MongoDB's clock, and bowls if it is 0.25 s overdue. The beat is 2.25 s, which leaves room for that inside the 3 seconds allowed. With one instance the gap is however long the process takes to come back. The server is bundled into one file, so start-up takes 1 to 2 s instead of 5 to 10.
+State is in the match document, so it carries on from the next ball. With two instances there is no lease to wait for: each standby watches the time since the last ball, by MongoDB's clock, and bowls if it is 0.25 s overdue. The beat is 2.25 s, which leaves half a second to spare inside the 3 seconds allowed. On an overloaded machine [that isn't always enough](evaluation/load-tests.md#killing-the-bowling-server-without-redis). With one instance the gap is however long the process takes to come back. The server is bundled into one file, so start-up takes 1 to 2 s instead of 5 to 10.
 
 **Why raw WebSockets?**
 The contract asks for them, and replay by `seq` is all we need.
 
-**What breaks first at 100,000 fans?**
-We have tested 50 on one machine, so this is reasoning, not measurement.
-1. *One process's sockets and CPU.* A ball is about 1 KB and arrives every 2.25 s, so 100,000 fans is roughly 45 MB/s and 45,000 sends a second from one event loop. The fix is more hub instances behind Redis, perhaps 10 to 20.
-2. *Reconnect storms.* After a restart everyone returns at once. Random client delay and the in-memory replay soften it.
-3. *Chat.* Every message goes to everyone, so it grows with fans squared. It needs rooms or sampling well before the score feed is in trouble.
-4. *Predictions.* 100,000 writes in a 15-second window need a bigger database tier.
-
-The ball pipeline doesn't change: it is still a few writes every 2.25 s.
+**What if Redis is unavailable?**
+A server starts and runs without it. Balls come from the database, up to 250 ms later. The chat and login limits are counted by each server for itself. When Redis returns, each server looks up the chat, commentary and summaries it wasn't told about and sends each once. Redis stores nothing we rely on. The code is in `bus.js`, `hub.js` and `rateLimit.js`.
 
 ## Animation
 
@@ -118,4 +106,6 @@ AI lines use a provider object of their own: 2 requests a minute and 150 a day f
 
 ## Security
 
-Passwords use bcrypt. The token holds only the user id; role and status are read from the database on each request, so a demotion applies at once. All input is validated with zod. Push endpoints are limited to real browser push hosts. Chat and questions go to the AI as quoted data, and its output can only pick from fixed options.
+Passwords use bcrypt, on threads of their own so that a rush of sign-ups can't delay a ball. The token holds only the user id; role and status are read from the database on each request, so a demotion applies at once. All input is validated with zod. Push endpoints are limited to real browser push hosts. Chat and questions go to the AI as quoted data, and its output can only pick from fixed options. A message the AI service refuses to read because it is unsafe is blocked.
+
+Every route is listed in `security.test.js` with who may use it, and that test fails if a new route isn't on the list.
