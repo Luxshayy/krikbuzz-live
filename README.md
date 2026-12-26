@@ -1,5 +1,9 @@
 # Krikbuzz Live
 
+**Live site: https://krikbuzzzlive.onrender.com**
+
+It runs on a free server that sleeps when nobody visits, so the first visit can take about a minute.
+
 A live cricket match centre: ball-by-ball scores, over predictions, fan chat and answers from the match data. Every ball is also played out as an animation, and the score changes when you see the result. It works in light and dark, from small phones to wide screens.
 
 A built-in simulator keeps two matches running forever: `feature`, on the home page, at a ball every 10 seconds so there is time to watch, and `demo`, a ball every 2.25 seconds.
@@ -61,4 +65,4 @@ npm run ai:eval                                 # real AI requests; needs GEMINI
 - [What is verified, and what is not](docs/verification.md)
 - [Evaluation report](docs/evaluation/report.md), with [load tests](docs/evaluation/load-tests.md), [AI results](docs/evaluation/ai.md) and [walkthrough answers](docs/evaluation/walkthrough.md)
 
-**Status:** complete and tested on one machine. AI features checked against live Gemini. Not yet deployed.
+**Status:** complete and tested on one machine. AI features checked against live Gemini. Deployed on Render on 26 December 2026, where 31 of 31 contract checks passed; bowling a ball as an admin was not checked there.
