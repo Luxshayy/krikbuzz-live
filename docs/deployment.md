@@ -1,6 +1,8 @@
 # Deployment: MongoDB Atlas, Render and Gemini
 
-Nothing is deployed yet. On 26 December 2026 Render's facts were checked again, `render.yaml` against its published schema, and its build and start commands were run on a clean copy with production settings: healthy in 2.4 s, all 32 contract checks passed, 128 MB of memory with 100 viewers. Atlas facts are from 23 December.
+Live since 26 December 2026: https://krikbuzzzlive.onrender.com. That service was made by hand in the dashboard on the **free** plan, so `render.yaml` itself has not been used yet. [What was measured there](evaluation/report.md#live-site).
+
+Before that, Render's facts were checked again, `render.yaml` against its published schema, and its build and start commands were run on a clean copy with production settings: healthy in 2.4 s, all 32 contract checks passed, 128 MB of memory with 100 viewers. Atlas facts are from 23 December.
 
 ## Before you start
 
@@ -56,11 +58,11 @@ The default model is `gemini-3.5-flash-lite`, listed as stable with no shutdown 
 
 `JWT_SECRET` is generated. Keep it: changing it signs everyone out.
 
-- [ ] Keep the paid `starter` plan: $7 a month, charged by the second. Free doesn't work for this app:
+- [ ] Keep the paid `starter` plan: $7 a month, charged by the second. Free works for a demonstration, with limits:
   - It sleeps after 15 minutes without a visitor, which stops the match.
   - The app sends Atlas about 20 GB a month, measured. 5 GB are included, and without a payment method Render suspends free services once those are used, in about a week. With one, each further GB is $0.15, so about $2.50 a month more.
   - Render may suspend a free service that sends a lot to an outside database.
-- [ ] Deploys are by hand (`autoDeployTrigger: "off"`): Manual Deploy in the dashboard. A push to `main` never restarts a live match.
+- [ ] Deploys are by hand (`autoDeployTrigger: "off"`): Manual Deploy in the dashboard. A push to `main` never restarts a live match. A service made by hand needs this set under Settings; Render's default is to deploy on every push.
 - [ ] Don't run a laptop on the same Atlas cluster meanwhile. Both together go over its weekly transfer limit.
 - [ ] Add the outbound IP ranges to Atlas (step 1) and redeploy.
 
@@ -78,6 +80,7 @@ npm run load -- https://<your-app>.onrender.com
 
 ## 6. Just before judging
 
+- [ ] On the free plan: open the site 5 minutes before, and leave a match page open until the end.
 - [ ] Start with an empty history: change the database name in `MONGODB_URI` (for example `/krikbuzz_final`) and redeploy. `since=0` returns every ball that is kept: about 45 MB per client after one day, 90 MB from the second on.
 - [ ] Do that less than 2 days before judging, or set `KEEP_DAYS` higher (5 fits). After that `since=0` no longer starts at ball 1, and a strict checker might expect it to.
 - [ ] Run `check:contract` once more.

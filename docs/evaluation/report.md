@@ -1,8 +1,8 @@
 # Final engineering report
 
-25 December 2026. Branch `community-matches`, on top of `7ffc5b1`. **Nothing from this phase is deployed.** All results come from one Windows laptop.
+25 December 2026. Branch `community-matches`, on top of `7ffc5b1`. Results come from one Windows laptop, except those under [Live site](#live-site), added on 26 December 2026.
 
-**In short:** the required features work and were measured, not assumed. Testing found 16 defects, one of which let anybody stop the server with a single request. All 16 are fixed. The app is **not ready to be evaluated yet, for one reason: it has no live address**, and the evaluator's tests run against one.
+**In short:** the required features work and were measured, not assumed. Testing found 16 defects, one of which let anybody stop the server with a single request. All 16 are fixed. The app is live at https://krikbuzzzlive.onrender.com and passes the contract check there. **One risk is left for the evaluation: the free server sleeps**, so it has to be woken before the tests start.
 
 More detail: [starting point](baseline.md), [load tests](load-tests.md), [AI](ai.md), [walkthrough answers](walkthrough.md).
 
@@ -58,13 +58,16 @@ Ask the Match also learned the required rate, recent balls and both totals. The 
 | H1 | Offline scorecard and installable app | IMPLEMENTED; offline is VERIFIED in Edge, installing isn't | Opens with no signal | It does | Browser |
 | H2 | Wicket notifications | IMPLEMENTED; the server side is VERIFIED | Once each, to those who asked | As expected with a stand-in. **Never delivered to a real device** | `fans` tests |
 | H3 | Voice questions | IMPLEMENTED, never tried with a microphone | | | |
-| I1 | Live address | **NOT IMPLEMENTED** | A public URL | None exists | |
+| I1 | Live address | VERIFIED, on a server that sleeps | A public URL | https://krikbuzzzlive.onrender.com | Contract check, 31 of 31; `simulate` as an admin was skipped |
 
 ## Still open
 
 | | Severity | What to do |
 |---|---|---|
-| No deployment. Real network delay, Atlas and the host's restart time are unknown | **Blocks evaluation** | Deploy, then run the contract check and load test against it |
+| The free server sleeps after 15 minutes without a visitor. No ball is bowled meanwhile, and the next visitor waits about a minute | **High during evaluation** | Open the site 5 minutes before and leave a match page open, or use a paid plan for that week |
+| 5 GB of traffic a month, shared with the owner's other free services. Used up, all of them stop. Estimated at 175 hours awake | Medium | Don't keep it awake. Suspend it afterwards |
+| Not tested on the live site: `simulate` as an admin, 50 viewers, a restart while watching, waking up, days of use | Medium | Section 5 of the [deployment guide](../deployment.md) |
+| Wicket alerts on the live site: the background script did not register in the one browser tried, though the file is served | Unknown | Try Chrome on a computer and a phone |
 | **A question for you.** On the winning ball, the main match counts every run: needing 1 and running 3 scores 3, and a run-out after the winning run still counts as a wicket. Law 16.6 stops at the winning run, unless the ball reaches the boundary. The winner is always right, but the margin can be off by a wicket. Friendly matches already follow the law | Low | Not changed, because scoring rules were not to be changed silently |
 | When the bowling server is killed on an overloaded machine, the next ball can take over 3 s (4.1 s at worst). No ball is lost. Not new | Low | Use a host with processor time to spare. A faster beat didn't cure it |
 | Real Redis | Medium, only for two servers | One command once there is one: see [load tests](load-tests.md) |
@@ -106,19 +109,33 @@ The first full run had one failure of another kind. A new test sent 60 messages 
 
 Counted by file, so some overlap: contract tests also cover chat and Ask.
 
+## Live site
+
+https://krikbuzzzlive.onrender.com, on Render's free plan in Singapore, with a free Atlas cluster. Measured on 26 December 2026 from one laptop, minutes after the first start:
+
+| What | Result |
+|---|---|
+| Contract check | 31 of 31. `simulate` as an admin was skipped, for want of the password |
+| Time between balls, 45 s with one viewer | Median 2.25 s, longest 2.35 s. Longest during the contract check: 2.6 s |
+| Balls missing or repeated | 0 of 20 |
+| Ball made to ball received, 13 balls | Median 180 to 285 ms, slowest 330 to 435 ms. A range, because the two clocks could only be matched to about 0.1 s |
+| Commentary in those 45 s | 17 lines by Gemini, 3 by our own code |
+
+A short look with one viewer, not a load test.
+
 ## Estimated score
 
-**This is our own estimate, not an evaluator's.** It assumes the app is deployed and behaves there as it does here. **Without a live address, the automated tests score nothing.**
+**This is our own estimate, not an evaluator's.** It assumes the live site is awake during the tests. **If they start while it sleeps, some will fail.**
 
 | Area | Of | Estimate | Why not full |
 |---|---|---|---|
 | Accounts and roles | 10 | 10 | |
 | Live feed and data | 12 | 12 | |
-| Realtime | 20 | 17 | No real Redis, no real network |
+| Realtime | 20 | 17 | No real Redis; over a real network only with one viewer |
 | Predictions and leaderboard | 15 | 15 | |
 | Fan chat | 10 | 9 | Weaker when the AI is away |
 | AI features | 18 | 16 | Small samples, unreliable free key |
-| Engineering | 15 | 11 | Not deployed or monitored |
+| Engineering | 15 | 11 | Not monitored, on a server that sleeps |
 | **Total** | **100** | **90** | |
 | Bonus | +30 | 5 to 10 | Offline works. Notifications and voice never tried on a real device |
 
@@ -127,6 +144,6 @@ Counted by file, so some overlap: contract tests also cover chat and Ask.
 1. **Ready:** accounts, scoring, the live feed for 50 viewers and far beyond, reconnecting, predictions, leaderboard, chat, commentary, Ask, friendly matches, pages in Edge.
 2. **Needs fixing:** no known defect is left in the required features. The winning-ball rule needs your decision, and a killed server can cost more than 3 s on an overloaded machine.
 3. **Needs something from outside:** a real Redis for two servers, a paid AI key for steadier wording, a phone for notifications.
-4. **Needs a deployment to test:** delay over the internet, Atlas limits, restart time, HTTPS and `wss`.
-5. **Next:** deploy, run the two checks against it, then one evening with a real phone. Of the bonus features, finish wicket notifications first: they only need a real device.
-6. **Ready for evaluation?** The code is. The project isn't until it has a live address.
+4. **Still to test on the live site:** many viewers, Atlas limits over days, restart and wake-up time. HTTPS, `wss` and delay were checked with one viewer.
+5. **Next:** log in as admin on the live site, run the load test against it, then one evening with a real phone. Of the bonus features, finish wicket notifications first: they only need a real device.
+6. **Ready for evaluation?** Yes, if the site is awake when the tests start.
