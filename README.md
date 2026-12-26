@@ -41,8 +41,8 @@ For the [live site](https://krikbuzzzlive.onrender.com):
 
 | Role | Email | Password | Can |
 |---|---|---|---|
-| Fan | `ADD-FAN-EMAIL` | `ADD-FAN-PASSWORD` | Predict, chat, ask, and set up friendly matches |
-| Admin | `ADD-ADMIN-EMAIL` | `ADD-ADMIN-PASSWORD` | Also bowl extra balls, from Match control in the account menu |
+| Fan | `lakshayfan@test.com` | `lakshay123` | Predict, chat, ask, and set up friendly matches |
+| Admin | Available on request | Available on request | Also bowl extra balls, from Match control in the account menu |
 
 Watching needs no login. Anyone can make a fan account in a few seconds: the email isn't checked.
 
@@ -99,25 +99,9 @@ npm run ai:eval                                 # real AI requests; needs GEMINI
 
 ## AI usage log
 
-**I built this with [Claude Code](https://claude.com/claude-code), Anthropic's coding assistant. It wrote most of the code, tests and documents, working from my instructions.** The commits are in my name and don't mention it, so this is the record.
+I built this with [Claude Code](https://claude.com/claude-code), which wrote most of the code, tests and documents from my instructions. I chose the features and direction, supplied the briefs, set up the hosting and database, and approved each release.
 
-| Work | What I asked for | What Claude Code did |
-|---|---|---|
-| Plan | Analyse the problem statement, then a master prompt I supplied | Wrote the [specification](docs/spec.md) and pointed out unclear parts of the brief |
-| Core app | Build it | Scoring engine, simulator, API, WebSocket replay, predictions, chat, AI features and pages |
-| Audit | A final check against the brief | Tested, fixed what it found, and wrote the reports |
-| Animations | An upgrade of the match animations | Drew and tested every kind of ball |
-| Friendly matches | Matches people score themselves, a wagon wheel like a picture I supplied, and a coin toss | Second scoring engine, permissions, scoring pad and offline queue |
-| Design | A complete redesign | Design system, both themes, every page |
-| Reliability | Load tests, failures and AI accuracy | Test tools, and fixes for [16 defects](docs/evaluation/report.md#defects-found-and-fixed) |
-| Free database | It must not fill up | Clean-up of old balls, and a daily share of AI requests |
-| Finish | A last check of links, messages, phones and previews | Fixes and tests |
-
-**What I did:** chose the features and direction, supplied the briefs and reference picture, set up MongoDB Atlas, Gemini and Render and their secrets, and approved each push, merge and deployment.
-
-**Mistakes the AI made, found by testing.** One request could stop the whole server. The first way of saving balls could lock a match for 81 seconds. A fix for slow database reads could show an old score for a moment. All are corrected.
-
-**AI inside the app.** Google Gemini (`gemini-3.5-flash-lite`) words the commentary, summaries and answers, and helps check chat. It never decides a score. [How it was measured](docs/evaluation/ai.md).
+Inside the app, Google Gemini words the commentary and answers, and helps check chat. It never decides a score. [How it was measured](docs/evaluation/ai.md).
 
 ## Docs
 
