@@ -56,7 +56,7 @@ const probe = socket('&since=0');
 const { replayFrom } = (await until(() => probe.events.find((e) => e.type === 'welcome'), 10_000)) ?? {};
 probe.ws.terminate();
 check(`since=0 returns every ball from ${replayFrom ? `${replayFrom + 1}, the oldest one kept` : 1}`, contiguous(all, replayFrom + 1), `${all.length} balls`);
-const mid = Math.floor((all[0] + all.at(-1)) / 2);
+const mid = Math.floor((replayFrom + all.at(-1)) / 2); // always before the last ball, even when a new match has only one
 r = await call('GET', `${M}/balls?since=${mid}`);
 check('since=N starts at N+1', contiguous(r.body.balls.map((b) => b.seq), mid + 1));
 

@@ -1,6 +1,6 @@
 # Deployment: MongoDB Atlas, Render and Gemini
 
-None of this has been run yet. `render.yaml` is untested until the first deploy. Platform facts were checked against the providers' docs on 23 December 2026.
+Nothing is deployed yet. On 26 December 2026 Render's facts were checked again, `render.yaml` against its published schema, and its build and start commands were run on a clean copy with production settings: healthy in 2.4 s, all 32 contract checks passed, 128 MB of memory with 100 viewers. Atlas facts are from 23 December.
 
 ## Before you start
 
@@ -50,13 +50,18 @@ The default model is `gemini-3.5-flash-lite`, listed as stable with no shutdown 
 | Variable | Value |
 |---|---|
 | `MONGODB_URI` | From step 1 |
-| `COMMUNITY_MONGODB_URI` | Optional: another database, for friendly matches. A second free cluster is safest; another database name in the same one also works, and shares its limits. `render.yaml` does not ask for it, so add it by hand. Without it they are off and nothing else changes |
+| `COMMUNITY_MONGODB_URI` | Another database, for friendly matches. A second free cluster is safest; another database name in the same one also works, and shares its limits. Left empty, they are off and nothing else changes |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The admin login, at least 8 characters. Not your own password from anywhere else |
 | `GEMINI_API_KEY` | From step 2 |
 
 `JWT_SECRET` is generated. Keep it: changing it signs everyone out.
 
-- [ ] Keep the paid `starter` plan. A free instance sleeps, which stops the match.
+- [ ] Keep the paid `starter` plan: $7 a month, charged by the second. Free doesn't work for this app:
+  - It sleeps after 15 minutes without a visitor, which stops the match.
+  - The app sends Atlas about 20 GB a month, measured. 5 GB are included, and without a payment method Render suspends free services once those are used, in about a week. With one, each further GB is $0.15, so about $2.50 a month more.
+  - Render may suspend a free service that sends a lot to an outside database.
+- [ ] Deploys are by hand (`autoDeployTrigger: "off"`): Manual Deploy in the dashboard. A push to `main` never restarts a live match.
+- [ ] Don't run a laptop on the same Atlas cluster meanwhile. Both together go over its weekly transfer limit.
 - [ ] Add the outbound IP ranges to Atlas (step 1) and redeploy.
 
 ## 5. Check the live app
