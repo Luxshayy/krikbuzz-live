@@ -98,8 +98,10 @@ describe('sharing the day’s requests', () => {
   it('starts again at midnight Pacific time, when Google does', async () => {
     let now = Date.parse('2026-12-27T07:59:00Z');
     const use = new DailyUse({ limit: 10, log, now: () => now });
-    for (let i = 0; i < 7; i += 1) use.add();
-    await use.saved;
+    for (let i = 0; i < 7; i += 1) {
+      use.add();
+      await use.saved; // each one: `saved` is only the latest
+    }
     expect(use.spare).toBe(false);
     now += 2 * 60_000;
     expect(use.spare).toBe(true);
@@ -107,6 +109,16 @@ describe('sharing the day’s requests', () => {
     await use.saved;
     expect(use.used).toBe(1);
     expect((await Setting.find({ _id: /^ai-requests / }).lean()).map((s) => s._id)).toEqual(['ai-requests 2026-12-27']);
+  });
+
+  it('a late count for yesterday leaves today’s alone', async () => {
+    const today = new DailyUse({ limit: 10, log, now: () => Date.parse('2026-12-27T08:01:00Z') });
+    const yesterday = new DailyUse({ limit: 10, log, now: () => Date.parse('2026-12-27T07:59:00Z') });
+    today.add();
+    await today.saved;
+    yesterday.add();
+    await yesterday.saved;
+    expect((await Setting.findById('ai-requests 2026-12-27').lean())?.value).toBe(1);
   });
 
   it('an answer doesn’t wait for the count, or fail with it', async () => {

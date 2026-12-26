@@ -84,7 +84,7 @@ Ask the Match also learned the required rate, recent balls and both totals. The 
 
 ## Tests
 
-`npm test`: **702 passed, 0 failed, 0 skipped**, in about 70 s on a quiet laptop and 160 s on a busy one. There were 447 at the start. `npm run check:contract`: 32 of 32 on the final build.
+`npm test`: **703 passed, 0 failed, 0 skipped**, in about 70 s on a quiet laptop and 160 s on a busy one. There were 447 at the start. `npm run check:contract`: 32 of 32 on the final build.
 
 Two load scripts were wrong too. The crash test had failed every time since the second match was added, because it counted both matches' balls, and nobody had run it. The replay test reported "0 ms" when nobody finished. Both are fixed.
 
