@@ -1,4 +1,0 @@
-{ "version": "0.0.1", "configurations": [
-  { "name": "krikbuzz", "runtimeExecutable": "npm", "runtimeArgs": ["start"], "port": 4000 },
-  { "name": "stage-lab", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:client"], "port": 5173 }
-] }
