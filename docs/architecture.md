@@ -115,6 +115,10 @@ The phone keeps its own queue, so scoring goes on without signal. The server che
 
 AI lines use a provider object of their own: 2 requests a minute and 150 a day for all friendly matches, and none while the main matches' AI is paused or 70% of the day's requests are gone. The AI is never given a typed word. It writes `[batter]`, and names go in when the line is shown.
 
+## Page addresses and link previews
+
+Link previews and search engines don't run scripts, so the server writes each page's title, description and preview tags itself (`server/src/pages.js`). An address that is no page answers 404. A friendly match is looked up as a stranger would see it: a private one, a draft and one that never existed give the same page. Public friendly matches can be previewed but ask search engines not to list them, because their players are private people. If the database is slow, the page opens after 1.5 s with general words.
+
 ## Security
 
 Passwords use bcrypt, on threads of their own so that a rush of sign-ups can't delay a ball. The token holds only the user id; role and status are read from the database on each request, so a demotion applies at once. All input is validated with zod. Push endpoints are limited to real browser push hosts. Chat and questions go to the AI as quoted data, and its output can only pick from fixed options. A message the AI service refuses to read because it is unsafe is blocked.

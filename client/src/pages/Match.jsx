@@ -121,7 +121,7 @@ function Match({ id }) {
             )}
             {tab === 'scorecard' && <Scorecard scorecard={match.scorecard} teams={match.teams} innings={match.innings} />}
             {tab === 'commentary' && <Feed balls={balls} />}
-            {tab === 'predict' && <div className="predictions">{predict}<PredictionHistory mine={predictions.mine} loading={predictions.loading} loop={match.loop} /></div>}
+            {tab === 'predict' && <div className="predictions">{predict}<PredictionHistory mine={predictions.mine} loading={predictions.loading} failed={predictions.failed} onRetry={predictions.reload} loop={match.loop} /></div>}
             {tab === 'ask' && <Ask matchId={id} thread={thread} setThread={setThread} labelOf={labelOf} />}
             {tab === 'leaderboard' && <Leaderboard matchId={id} live={live} settled={settled} onPredict={() => go('predict')} />}
             {tab === 'insights' && <Suspense fallback={<Skeleton lines={6} label="Loading insights" />}><Insights matchId={id} loop={match.loop} innings={match.innings} format={match.format} teams={match.teams} scorecard={match.scorecard} balls={balls} /></Suspense>}

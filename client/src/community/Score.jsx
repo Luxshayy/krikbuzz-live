@@ -336,6 +336,7 @@ function QueueProblem({ outbox, q, match, state, onTake, onFix }) {
   const { askToLogin } = useAuth();
   const n = q.items.length;
   const { refused } = outbox;
+  const [dropping, setDropping] = useState(false);
   const text = {
     login: `Log in again to send ${plural(n, 'waiting step')}. Nothing is lost.`,
     taken: `Someone else took over the scoring. ${n} not sent from this phone.`,
@@ -352,8 +353,11 @@ function QueueProblem({ outbox, q, match, state, onTake, onFix }) {
         {kind === 'moved' && <Button variant="primary" onClick={() => outbox.addAfter()}>Add mine after it</Button>}
         {kind === 'refused' && refused?.event.type === 'ball' && match && <Button variant="primary" onClick={onFix}>Fix it</Button>}
         {kind === 'refused' && <Button onClick={() => outbox.dropRefused()}>Leave it out</Button>}
-        {kind !== 'login' && <Button variant="danger" onClick={() => outbox.dropAll()}>Drop {n > 1 ? `all ${n}` : 'it'}</Button>}
+        {kind !== 'login' && <Button variant="danger" onClick={() => setDropping(true)}>Drop {n > 1 ? `all ${n}` : 'it'}</Button>}
       </div>
+      <ConfirmDialog open={dropping} title={n > 1 ? `Drop ${n} steps?` : 'Drop this step?'} action={n > 1 ? `Drop all ${n}` : 'Drop it'} onCancel={() => setDropping(false)} onConfirm={() => { setDropping(false); outbox.dropAll(); }}>
+        <p>{n > 1 ? 'They were' : 'It was'} scored on this phone and never reached the match. This can’t be undone.</p>
+      </ConfirmDialog>
     </div>
   );
 }

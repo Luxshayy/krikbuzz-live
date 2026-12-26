@@ -7,6 +7,12 @@ import { Button } from './ui.jsx';
 const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const bytes = (key) => Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
+/** `serviceWorker.ready` never settles when the worker couldn't be installed, so wait only so long. */
+const worker = () => Promise.race([
+  navigator.serviceWorker.ready,
+  new Promise((_, no) => { setTimeout(() => no(new Error('Alerts couldn’t start in this browser. Reload the page and try again.')), 4000); }),
+]);
+
 export const WicketAlerts = memo(function WicketAlerts({ matchId }) {
   const { user, askToLogin } = useAuth();
   const [on, setOn] = useState(false);
@@ -22,7 +28,7 @@ export const WicketAlerts = memo(function WicketAlerts({ matchId }) {
     setNote('');
     setBusy(true);
     try {
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await worker();
       const current = await reg.pushManager.getSubscription();
       if (current) {
         await api(`/matches/${matchId}/push`, { method: 'DELETE', body: { endpoint: current.endpoint } });

@@ -11,7 +11,7 @@ import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 're
 import { LoginDialog } from './components/Dialogs.jsx';
 import { Footer, Header } from './components/Header.jsx';
 import { Toasts } from './components/Toasts.jsx';
-import { Boundary, Button, Notice, Page, Skeleton } from './components/ui.jsx';
+import { NotFound, Page, PageBoundary, Skeleton } from './components/ui.jsx';
 import { AuthProvider } from './context/auth.jsx';
 import { HomePage } from './pages/Home.jsx';
 import { MatchPage } from './pages/Match.jsx';
@@ -40,11 +40,11 @@ createRoot(document.getElementById('root')).render(
         <Header />
         <Arrive />
         <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/match/:id" element={<MatchPage />} />
-          <Route path="/admin" element={<Boundary><Suspense fallback={<Page className="admin" title="Match control | Krikbuzz Live"><Skeleton lines={6} /></Page>}><AdminPage /></Suspense></Boundary>} />
-          <Route path="/community/*" element={<Boundary><Suspense fallback={<Page title="Community matches | Krikbuzz Live"><Skeleton lines={6} /></Page>}><CommunityPages /></Suspense></Boundary>} />
-          <Route path="*" element={<Page title="Page not found | Krikbuzz Live"><Notice level="h1" title="Nothing at this address" action={<Button variant="primary" to="/">Go to the live matches</Button>}>Check the address, or start from the home page.</Notice></Page>} />
+          <Route path="/" element={<PageBoundary><HomePage /></PageBoundary>} />
+          <Route path="/match/:id" element={<PageBoundary><MatchPage /></PageBoundary>} />
+          <Route path="/admin" element={<PageBoundary><Suspense fallback={<Page className="admin" title="Match control | Krikbuzz Live"><Skeleton lines={6} /></Page>}><AdminPage /></Suspense></PageBoundary>} />
+          <Route path="/community/*" element={<PageBoundary><Suspense fallback={<Page title="Community matches | Krikbuzz Live"><Skeleton lines={6} /></Page>}><CommunityPages /></Suspense></PageBoundary>} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
         <Footer />
         <LoginDialog />

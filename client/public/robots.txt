@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+# Pages that are private or personal ask not to be listed, in the page itself.

@@ -4,6 +4,7 @@ import { localRules, RULES, SETTINGS } from '../../../shared/community/settings.
 import { tossText } from '../../../shared/community/words.js';
 import { ConfirmDialog, Field } from '../components/Dialogs.jsx';
 import { Icon } from '../components/icons.jsx';
+import { toast } from '../components/Toasts.jsx';
 import { Button, IconButton, Notice, Page, PageHead, Problem, Skeleton } from '../components/ui.jsx';
 import { useAuth } from '../context/auth.jsx';
 import { api } from '../services/api.js';
@@ -136,10 +137,14 @@ function Wizard({ form, match }) {
     setBusy(true);
     try {
       await api(`/community/matches/${m.id}/publish`, { method: 'POST', body: {} });
+      toast(`Match created. ${f.visibility === 'public' ? 'Anyone can find it.' : 'Invite people from its Details.'}`, { tone: 'good' });
       go(f.startsAt || !tossed ? `/community/${m.id}` : `/community/${m.id}/score`, { replace: true });
     } catch (e) { setError(e.message); setBusy(false); }
   }
-  const done = async () => { if (step === 'review' || await save(null)) go(params.get('step') === 'toss' && published && tossed ? `/community/${m.id}/score` : `/community/${m.id}`); };
+  const done = async () => {
+    if (step !== 'review') { if (!await save(null)) return; if (bodyOf(step, f)) toast('Your changes are saved.', { tone: 'good' }); }
+    go(params.get('step') === 'toss' && published && tossed ? `/community/${m.id}/score` : `/community/${m.id}`);
+  };
 
   const Step = { match: MatchStep, teams: TeamsStep, rules: RulesStep, part: PartStep, toss: TossStep, review: Review }[step];
   return (
@@ -163,7 +168,7 @@ function Wizard({ form, match }) {
         </div>
         {m && !started && <Button variant="quiet" size="sm" icon="bin" className="remove" onClick={() => setRemoving(true)}>Delete this match</Button>}
       </form>
-      <ConfirmDialog open={removing} title="Delete this match?" action="Delete it" onCancel={() => setRemoving(false)} onConfirm={async () => { setRemoving(false); try { await api(`/community/matches/${m.id}`, { method: 'DELETE' }); go('/community/mine', { replace: true }); } catch (e) { setError(e.message); } }}>
+      <ConfirmDialog open={removing} title="Delete this match?" action="Delete it" onCancel={() => setRemoving(false)} onConfirm={async () => { setRemoving(false); try { await api(`/community/matches/${m.id}`, { method: 'DELETE' }); toast('The match is deleted.'); go('/community/mine', { replace: true }); } catch (e) { setError(e.message); } }}>
         <p>The teams, rules and links go with it. This can’t be undone.</p>
       </ConfirmDialog>
     </Page>

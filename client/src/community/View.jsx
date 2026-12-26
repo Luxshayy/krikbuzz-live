@@ -251,10 +251,15 @@ function Details({ match, live, state }) {
   const rules = localRules(match.rules);
   const { user, askToLogin } = useAuth();
   const [reporting, setReporting] = useState(null);
+  const [sending, setSending] = useState(false);
+  const sent = useRef(false); // a double press is one report
   async function report(e) {
     e.preventDefault();
+    if (sent.current) return;
+    sent.current = true;
+    setSending(true);
     const reason = new FormData(e.currentTarget).get('reason');
-    try { await api(`/community/matches/${match.id}/report`, { method: 'POST', body: { reason } }); setReporting('sent'); } catch (err) { setReporting({ error: err.message }); }
+    try { await api(`/community/matches/${match.id}/report`, { method: 'POST', body: { reason } }); setReporting('sent'); } catch (err) { setReporting({ error: err.message }); } finally { sent.current = false; setSending(false); }
   }
   return (
     <div className="details">
@@ -273,7 +278,7 @@ function Details({ match, live, state }) {
       {match.visibility === 'public' && !match.you.owner && (
         <section aria-label="Report this match">
           {reporting === 'sent' ? <p role="status">Thank you. A site admin will look at it.</p> : reporting ? (
-            <form className="form" onSubmit={report}><div className="field"><label htmlFor="why">What is wrong with this match?</label><input id="why" name="reason" required maxLength={200} autoFocus /></div>{reporting.error && <Problem>{reporting.error}</Problem>}<Button type="submit">Send the report</Button></form>
+            <form className="form" onSubmit={report}><div className="field"><label htmlFor="why">What is wrong with this match?</label><input id="why" name="reason" required maxLength={200} autoFocus /></div>{reporting.error && <Problem>{reporting.error}</Problem>}<Button type="submit" busy={sending} disabled={sending}>Send the report</Button></form>
           ) : <Button variant="quiet" onClick={() => (user ? setReporting({}) : askToLogin('Log in to report a match.', 'login'))}>Report this match</Button>}
         </section>
       )}

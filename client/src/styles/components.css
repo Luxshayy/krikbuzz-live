@@ -150,6 +150,7 @@ input:focus-visible, select:focus-visible { outline-offset: -1px; border-color: 
 .notice-title { color: var(--text); font: var(--w-sign) var(--t-5)/1.1 var(--font-score); }
 h1.notice-title { font-size: var(--t-6); line-height: 1; }
 .notice .btn { margin-top: var(--s3); }
+.notice-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--s2); }
 .stumps { width: 3.5rem; height: 3.5rem; margin-bottom: var(--s1); color: var(--border); }
 .stumps .bail { color: var(--accent); }
 main:has(> .notice:only-child) { display: grid; flex: 1; }

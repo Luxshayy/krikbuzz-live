@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { toast } from '../components/Toasts.jsx';
 import { api, session } from '../services/api.js';
 
 const AuthContext = createContext(null);
@@ -25,8 +26,10 @@ export function AuthProvider({ children }) {
     closeLogin: () => setPrompt(null),
     logout: () => save(null),
     async submit(mode, body) {
-      save(await api(`/auth/${mode}`, { method: 'POST', body }));
+      const s = await api(`/auth/${mode}`, { method: 'POST', body });
+      save(s);
       setPrompt(null);
+      toast(mode === 'signup' ? `Welcome, ${s.user.name}. Your account is ready.` : `You’re logged in, ${s.user.name}.`, { tone: 'good' });
     },
   }), [user, prompt, save]);
   return <AuthContext value={value}>{children}</AuthContext>;

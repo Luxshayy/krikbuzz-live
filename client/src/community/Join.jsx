@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { toast } from '../components/Toasts.jsx';
 import { Button, Notice, Page, Problem, Skeleton } from '../components/ui.jsx';
 import { useAuth } from '../context/auth.jsx';
 import { api } from '../services/api.js';
@@ -21,6 +22,7 @@ export function JoinPage() {
     setError(null);
     try {
       const { id } = await api('/community/invites/accept', { method: 'POST', body: { secret } });
+      toast(`You’ve joined ${link.match.name}.`, { tone: 'good' });
       go(`/community/${id}`, { replace: true });
     } catch (e) { setError(e); setBusy(false); }
   }

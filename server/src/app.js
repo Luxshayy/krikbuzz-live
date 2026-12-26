@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -17,6 +17,7 @@ import { publicSummary } from './modules/ai/summary.js';
 import { OUTCOMES } from './modules/cricket/generator.js';
 import { predictionBody } from './modules/predictions/predictions.js';
 import { subscriptionBody } from './modules/push/push.js';
+import { pageServer } from './pages.js';
 
 const CLIENT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
 
@@ -155,7 +156,7 @@ export function createApp({ env, log, auth, limiter, matches, predictions, chat,
       index: false,
       setHeaders: (res, file) => res.set('Cache-Control', file.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache'),
     }));
-    app.get('/{*path}', (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(CLIENT, 'index.html')));
+    app.get('/{*path}', pageServer({ html: readFileSync(path.join(CLIENT, 'index.html'), 'utf8'), origin: env.PUBLIC_URL ?? env.RENDER_EXTERNAL_URL, community }));
   }
   app.use(errorHandler(log));
   return app;

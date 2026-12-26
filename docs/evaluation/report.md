@@ -67,7 +67,7 @@ Ask the Match also learned the required rate, recent balls and both totals. The 
 | The free server sleeps after 15 minutes without a visitor. No ball is bowled meanwhile, and the next visitor waits about a minute | **High during evaluation** | Open the site 5 minutes before and leave a match page open, or use a paid plan for that week |
 | 5 GB of traffic a month, shared with the owner's other free services. Used up, all of them stop. Estimated at 175 hours awake | Medium | Don't keep it awake. Suspend it afterwards |
 | Not tested on the live site: `simulate` as an admin, 50 viewers, a restart while watching, waking up, days of use | Medium | Section 5 of the [deployment guide](../deployment.md) |
-| Wicket alerts on the live site: the background script did not register in the one browser tried, though the file is served | Unknown | Try Chrome on a computer and a phone |
+| Wicket alerts on the live site: the background script they need installs in Edge, but not in the browser built into our tool. No alert has reached a real device | Low | Try a real phone. Where it can't start, the page now says so |
 | **A question for you.** On the winning ball, the main match counts every run: needing 1 and running 3 scores 3, and a run-out after the winning run still counts as a wicket. Law 16.6 stops at the winning run, unless the ball reaches the boundary. The winner is always right, but the margin can be off by a wicket. Friendly matches already follow the law | Low | Not changed, because scoring rules were not to be changed silently |
 | When the bowling server is killed on an overloaded machine, the next ball can take over 3 s (4.1 s at worst). No ball is lost. Not new | Low | Use a host with processor time to spare. A faster beat didn't cure it |
 | Real Redis | Medium, only for two servers | One command once there is one: see [load tests](load-tests.md) |
@@ -84,7 +84,7 @@ Ask the Match also learned the required rate, recent balls and both totals. The 
 
 ## Tests
 
-`npm test`: **693 passed, 0 failed, 0 skipped**, in about 70 s on a quiet laptop and 160 s on a busy one. There were 447 at the start. `npm run check:contract`: 32 of 32 on the final build.
+`npm test`: **702 passed, 0 failed, 0 skipped**, in about 70 s on a quiet laptop and 160 s on a busy one. There were 447 at the start. `npm run check:contract`: 32 of 32 on the final build.
 
 Two load scripts were wrong too. The crash test had failed every time since the second match was added, because it counted both matches' balls, and nobody had run it. The replay test reported "0 ms" when nobody finished. Both are fixed.
 

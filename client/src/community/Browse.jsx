@@ -64,6 +64,7 @@ export function BrowsePage() {
     wait.current = setTimeout(() => setParams(new URLSearchParams(Object.entries({ status, ...next }).filter(([, v]) => v.trim())), { replace: true }), now ? 0 : 350);
   };
   const look = (k) => { clearTimeout(wait.current); setParams(new URLSearchParams(Object.entries({ ...typed, status: k }).filter(([, v]) => v.trim())), { replace: true }); };
+  const clear = () => { clearTimeout(wait.current); setTyped(Object.fromEntries(TEXT.map((k) => [k, '']))); setParams({}, { replace: true }); };
   async function more(k) {
     setBusy(k);
     try {
@@ -91,7 +92,7 @@ export function BrowsePage() {
       {!found && !error && <CardsLoading label="Loading matches" />}
       {found?.off && <Notice title="Friendly matches are off right now">The main matches carry on as usual.</Notice>}
       {found && !found.off && !groups.length && (searching || status
-        ? <Notice title="No matches found">{searching ? 'Try fewer letters, or another status.' : 'Nothing with this status yet.'}</Notice>
+        ? <Notice title="No matches found" action={<Button onClick={clear}>Show all matches</Button>}>{searching ? 'Try fewer letters, or another status.' : 'Nothing with this status yet.'}</Notice>
         : <Notice title="No matches yet">Set up the first one: two teams, a number of overs, and you’re ready to score.</Notice>)}
       {groups.map(([k, title]) => (
         <section key={k} aria-label={title}>

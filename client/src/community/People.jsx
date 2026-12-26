@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '../components/Dialogs.jsx';
+import { toast } from '../components/Toasts.jsx';
 import { Button, Problem, Tag } from '../components/ui.jsx';
 import { api } from '../services/api.js';
 import { day } from './model.js';
@@ -13,11 +14,12 @@ export function People({ match, onMatch }) {
   const [made, setMade] = useState(null); // shown once: the server keeps no copy of the secret
   const [player, setPlayer] = useState('');
   const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(null);
   const base = `/community/matches/${match.id}`;
   const players = match.teams.flatMap((t) => t.players);
   const name = (id) => players.find((p) => p.id === id)?.name;
-  const run = async (work) => { setError(null); try { await work(); } catch (e) { setError(e.message); } };
+  const run = async (work) => { setBusy(true); setError(null); try { await work(); } catch (e) { setError(e.message); } finally { setBusy(false); } };
   const load = () => run(async () => setLinks((await api(`${base}/invites`)).invites));
   useEffect(() => { load(); }, [match.id]);
   const invite = (role, playerId) => run(async () => {
@@ -33,12 +35,13 @@ export function People({ match, onMatch }) {
       <h2>People and links</h2>
       <p className="muted">Send a link to let someone in. They need an account, and nobody sees anyone’s email.</p>
       <div className="people-make">
-        <Button onClick={() => invite('scorer')}>Scorer link</Button>
-        {match.visibility === 'private' && <Button onClick={() => invite('viewer')}>Viewing link</Button>}
-        <select aria-label="A link for a player" value={player} onChange={(e) => { if (e.target.value) invite('player', e.target.value); }}>
-          <option value="">Player link for…</option>
+        <Button disabled={busy} onClick={() => invite('scorer')}>Scorer link</Button>
+        {match.visibility === 'private' && <Button disabled={busy} onClick={() => invite('viewer')}>Viewing link</Button>}
+        <select aria-label="Player to make a link for" value={player} onChange={(e) => setPlayer(e.target.value)}>
+          <option value="">Choose a player</option>
           {match.teams.map((t) => <optgroup key={t.id} label={t.name}>{t.players.filter((p) => !taken.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}
         </select>
+        <Button disabled={busy || !player} onClick={() => invite('player', player)}>Player link</Button>
       </div>
       {error && <Problem>{error}</Problem>}
       {made && (
@@ -52,11 +55,11 @@ export function People({ match, onMatch }) {
           <li key={m.id}><span><b>{m.name}</b> <span className="muted">{m.playerId && `plays as ${name(m.playerId)}`}</span></span><span className="tags">{m.roles.map((r) => <Tag key={r}>{ROLE[r]}</Tag>)}</span><Button size="sm" variant="quiet" onClick={() => setLeaving(m)}>Remove</Button></li>
         ))}
         {open.map((l) => (
-          <li key={l.id}><span>{ROLE[l.role]} link{l.playerId ? ` for ${name(l.playerId)}` : ''} <span className="muted">made {day(l.createdAt)}, {l.role === 'viewer' ? 'on' : 'not used yet'}</span></span><Button size="sm" variant="quiet" onClick={() => run(async () => { await api(`${base}/invites/${l.id}`, { method: 'DELETE' }); if (made?.id === l.id) setMade(null); load(); })}>Turn off</Button></li>
+          <li key={l.id}><span>{ROLE[l.role]} link{l.playerId ? ` for ${name(l.playerId)}` : ''} <span className="muted">made {day(l.createdAt)}, {l.role === 'viewer' ? 'on' : 'not used yet'}</span></span><Button size="sm" variant="quiet" disabled={busy} onClick={() => run(async () => { await api(`${base}/invites/${l.id}`, { method: 'DELETE' }); if (made?.id === l.id) setMade(null); toast('Link turned off. It doesn’t work any more.'); load(); })}>Turn off</Button></li>
         ))}
       </ul>
       <ConfirmDialog open={Boolean(leaving)} title={`Remove ${leaving?.name}?`} action="Remove" onCancel={() => setLeaving(null)}
-        onConfirm={() => { const m = leaving; setLeaving(null); run(async () => onMatch((await api(`${base}/members/${m.id}`, { method: 'DELETE' })).match)); }}>
+        onConfirm={() => { const m = leaving; setLeaving(null); run(async () => { onMatch((await api(`${base}/members/${m.id}`, { method: 'DELETE' })).match); toast(`${m.name} is removed from the match.`); }); }}>
         <p>They lose what they could do in this match{match.visibility === 'private' ? ', and can’t watch it any more' : ''}. Balls they scored stay.</p>
       </ConfirmDialog>
     </section>

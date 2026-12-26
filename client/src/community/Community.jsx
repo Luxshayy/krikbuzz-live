@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
-import { Boundary, Button, Notice, Page, Skeleton } from '../components/ui.jsx';
+import { NotFound, Page, PageBoundary, Skeleton } from '../components/ui.jsx';
 import './community.css';
 import { BrowsePage, MinePage } from './Browse.jsx';
 
@@ -15,7 +15,7 @@ const ReportsPage = page(() => import('./Reports.jsx'), 'ReportsPage');
 /** Everything about friendly matches. The main matches have their own pages and don't load any of this. */
 export function CommunityPages() {
   return (
-    <Boundary>
+    <PageBoundary>
       <Suspense fallback={<Page><Skeleton lines={6} /></Page>}>
         <Routes>
           <Route index element={<BrowsePage />} />
@@ -26,9 +26,9 @@ export function CommunityPages() {
           <Route path=":id" element={<ViewPage />} />
           <Route path=":id/setup" element={<SetupPage />} />
           <Route path=":id/score" element={<ScorePage />} />
-          <Route path="*" element={<Page title="Page not found | Krikbuzz Live"><Notice level="h1" title="Nothing at this address" action={<Button variant="primary" to="/community">See friendly matches</Button>} /></Page>} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
-    </Boundary>
+    </PageBoundary>
   );
 }

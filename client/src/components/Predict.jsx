@@ -13,18 +13,20 @@ const earned = (p) => `Over ${p.over} went for ${p.runs}. You earned ${p.points 
 export function usePredictions(match, settled) {
   const { user } = useAuth();
   const [mine, setMine] = useState(null);
+  const [failed, setFailed] = useState(false);
   const open = useRef(new Set()); // predictions we have seen waiting for their over
   const id = match?.id;
   const load = useCallback(async () => {
-    if (!user || !id) { setMine([]); open.current.clear(); return; }
+    if (!user || !id) { setMine([]); setFailed(false); open.current.clear(); return; }
     try {
       const { predictions } = await api(`/matches/${id}/predictions/me`);
       setMine(predictions);
+      setFailed(false);
       predictions.forEach((p) => {
         if (p.status === 'pending') open.current.add(p.id);
         else if (open.current.delete(p.id) && p.status === 'scored') toast(earned(p), { tone: p.points === 10 ? 'good' : undefined, icon: p.points ? 'check' : 'next' });
       });
-    } catch { setMine((m) => m ?? []); }
+    } catch { setMine((m) => m ?? []); setFailed(true); }
   }, [id, user]);
   useEffect(() => {
     // Everyone's over ends at once, so spread the requests out a little.
@@ -32,7 +34,7 @@ export function usePredictions(match, settled) {
     return () => clearTimeout(t);
   }, [load, settled]);
   return {
-    mine: mine ?? [], loading: mine === null, reload: load,
+    mine: mine ?? [], loading: mine === null, failed, reload: load,
     add: (p) => { open.current.add(p.id); setMine((m) => [p, ...(m ?? []).filter((x) => x.id !== p.id)]); },
   };
 }
@@ -152,10 +154,14 @@ export const Leaderboard = memo(function Leaderboard({ matchId, live, settled, o
 const outcome = (p) => (p.status === 'pending' ? 'Not over yet' : p.status === 'void' ? 'Not bowled' : plural(p.runs, 'run'));
 const SHORT = 6;
 
-export function PredictionHistory({ mine, loading, loop }) {
+export function PredictionHistory({ mine, loading, failed, onRetry, loop }) {
+  const { user } = useAuth();
   const [all, setAll] = useState(false);
   if (loading) return <Skeleton lines={3} label="Loading your predictions" />;
-  if (!mine.length) return null;
+  if (!mine.length) {
+    return failed ? <Notice title="Your predictions didn’t load" action={<Button onClick={onRetry}>Try again</Button>}>Any you made are safe.</Notice>
+      : <Notice title="Your predictions show up here">{user ? 'Pick a range above. You see how it did when the over ends.' : 'Log in and pick a range above. You see how it did when the over ends.'}</Notice>;
+  }
   const rows = all ? mine : mine.slice(0, SHORT);
   const groups = [];
   for (const p of rows) {

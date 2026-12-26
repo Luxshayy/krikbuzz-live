@@ -1,5 +1,5 @@
 import { Component, useEffect } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { mark } from '../utils/match.js';
 import { Icon, Stumps } from './icons.jsx';
 
@@ -45,6 +45,13 @@ export function Roll({ value }) {
 export function Notice({ title, children, action, level: Title = 'p' }) {
   return <div className="notice"><Stumps /><Title className="notice-title">{title}</Title>{children && <p>{children}</p>}{action}</div>;
 }
+
+/** No page has this address. Says what to do about it, and leads somewhere that does exist. */
+export const NotFound = () => (
+  <Page title="Page not found | Krikbuzz Live">
+    <Notice level="h1" title="Nothing at this address" action={<div className="notice-acts"><Button variant="primary" to="/">Go to the live matches</Button><Button to="/community">See friendly matches</Button></div>}>The link may be old, or part of the address is missing.</Notice>
+  </Page>
+);
 
 /** Something went wrong here, next to what caused it. */
 export const Problem = ({ children, action }) => <p className="problem" role="alert"><Icon name="alert" size={18} /><span>{children}</span>{action}</p>;
@@ -95,11 +102,14 @@ function useTitle(title) {
   useEffect(() => { if (title) document.title = title; }, [title]);
 }
 
-/** One broken section shows a message; the score above it keeps running. */
+/** One broken section shows a message; the score above it keeps running. `page` is for a whole page, and `at` is its address. */
 export class Boundary extends Component {
   state = { error: null };
 
   static getDerivedStateFromError(error) { return { error }; }
+
+  // Somewhere else is another page: it gets its own chance.
+  componentDidUpdate(was) { if (this.state.error && was.at !== this.props.at) this.setState({ error: null }); }
 
   retry = () => {
     // A section fetched on demand can vanish after an update. A fresh page has the new one.
@@ -109,6 +119,12 @@ export class Boundary extends Component {
 
   render() {
     if (!this.state.error) return this.props.children;
+    if (this.props.page) return <Page title="Something went wrong | Krikbuzz Live"><Notice level="h1" title="This page stopped working" action={<Button variant="primary" onClick={() => window.location.reload()}>Reload the page</Button>}>The matches carry on without it.</Notice></Page>;
     return <Notice title="This section stopped working" action={<Button variant="primary" onClick={this.retry}>Try again</Button>}>The live score isn&rsquo;t affected.</Notice>;
   }
+}
+
+export function PageBoundary({ children }) {
+  const { pathname } = useLocation();
+  return <Boundary page at={pathname}>{children}</Boundary>;
 }
