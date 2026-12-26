@@ -48,6 +48,22 @@ erDiagram
   OVER_RESULT ||--o{ PREDICTION : settles
 ```
 
+Friendly matches are stored apart, each as a set-up and a numbered list of events: see [Community matches](#community-matches).
+
+## Trade-offs
+
+| We chose | Instead of | What it gives | What it costs |
+|---|---|---|---|
+| Ordered writes, finished by whoever comes next | One database transaction for each ball | A killed server never leaves the match locked. A transaction once held it for 81 s | The recovery code is more to understand and test |
+| The ball log as the outbox | A separate outbox table | One record of what happened, and no second list to keep in step | Each server asks the log every 250 ms. In all, the app sends the database about 20 GB a month if awake all the time |
+| Polling as the safety net, Redis optional | Needing Redis | Runs on one free server, and survives Redis going away | Without Redis, balls reach a second server up to 250 ms later, and it counts chat limits by itself |
+| Our code writes the answer, the AI only rewords it | Letting the AI answer | An answer never depends on the AI, and rewordings are checked against the facts | Ask only understands the kinds of question we wrote code for, and good AI lines are sometimes thrown away |
+| Deleting balls after 2 days | Keeping every ball | Fits a free 512 MB database | `since=0` starts at ball 1 only for a match younger than that |
+| Raw WebSockets | A library such as Socket.IO | The contract asks for it, and replay by `seq` is all we need | We wrote reconnecting ourselves |
+| A second system for friendly matches | One engine for both | Real matches can be corrected, and can't break the main ones | Two scoring engines to look after |
+| Drawing on a canvas from stored balls | Video or a game engine | Small, works offline, and always shows what was scored | Every kind of ball had to be drawn by hand |
+| A free server | A paid one | Costs nothing | It sleeps after 15 minutes without visitors, and no ball is bowled meanwhile |
+
 ## Predictions
 
 - **One per over:** a unique index decides, not a check in code.
@@ -58,10 +74,10 @@ erDiagram
 
 ## Walkthrough answers
 
-How a fan gets missed balls, how the AI is kept from inventing, and what breaks first at 100,000 fans are answered in [walkthrough.md](evaluation/walkthrough.md). The questions below go further.
+How a fan gets missed balls, how the AI is kept from inventing, and what breaks first at 100,000 fans are answered in [walkthrough.md](docs/evaluation/walkthrough.md). The questions below go further.
 
 **Can a huge replay slow the live match?**
-It did in our first version: 50 fans fetching a day of history delayed live balls by over 5 s. Now old pages are encoded once and shared, and only one replaying fan sends a chunk of 50 balls per event-loop turn. Results are in [verification.md](verification.md).
+It did in our first version: 50 fans fetching a day of history delayed live balls by over 5 s. Now old pages are encoded once and shared, and only one replaying fan sends a chunk of 50 balls per event-loop turn. Results are in [verification.md](docs/verification.md).
 
 **A match that never ends: doesn't the database fill up?**
 It would, in about a week on a free one. So balls older than `KEEP_DAYS` are deleted, with their commentary, scored overs and old innings cards. Accounts, points, predictions, chat and friendly matches stay. It goes in two steps, so no reader finds a hole:
@@ -69,7 +85,7 @@ It would, in about a week on a free one. So balls older than `KEEP_DAYS` are del
 1. The match record says which balls are going (`cleared.upTo`). From then on every reader starts after them, and `welcome.replayFrom` says so.
 2. Ten minutes later they are deleted. The time is saved with the match, so a restart or a second server waits too.
 
-The latest 1,000 balls stay whatever their age, so a match that stood still for days carries on. A reader so slow that balls disappear in front of it is cut off, never sent a list with a gap. A page left open for days loads the match again. Sizes are in [load-tests.md](evaluation/load-tests.md#days-of-balls-in-a-small-database).
+The latest 1,000 balls stay whatever their age, so a match that stood still for days carries on. A reader so slow that balls disappear in front of it is cut off, never sent a list with a gap. A page left open for days loads the match again. Sizes are in [load-tests.md](docs/evaluation/load-tests.md#days-of-balls-in-a-small-database).
 
 **What if the AI's free requests run out?**
 Commentary asks all day by itself, and used up a free key's 500 in a few hours, even with nobody there. That left chat with only the word filter, which misses abuse the AI catches. Now one count covers every feature and server. It is saved in the database, so a restart doesn't forget it. Commentary, summaries and friendly matches stop at 70% of the day's limit, and ask for nothing while nobody watches. Chat and Ask keep the rest. The count can't see another app that uses the same Google project.
@@ -87,7 +103,7 @@ The server decides what is open, from committed state. The client sends only a b
 No ball can commit, so none is shown. Connected fans keep their screen, the simulator retries every beat, and play resumes at the next seq.
 
 **What if the simulator restarts?**
-State is in the match document, so it carries on from the next ball. With two instances there is no lease to wait for: each standby watches the time since the last ball, by MongoDB's clock, and bowls if it is 0.25 s overdue. The beat is 2.25 s, which leaves half a second to spare inside the 3 seconds allowed. On an overloaded machine [that isn't always enough](evaluation/load-tests.md#killing-the-bowling-server-without-redis). With one instance the gap is however long the process takes to come back. The server is bundled into one file, so start-up takes 1 to 2 s instead of 5 to 10.
+State is in the match document, so it carries on from the next ball. With two instances there is no lease to wait for: each standby watches the time since the last ball, by MongoDB's clock, and bowls if it is 0.25 s overdue. The beat is 2.25 s, which leaves half a second to spare inside the 3 seconds allowed. On an overloaded machine [that isn't always enough](docs/evaluation/load-tests.md#killing-the-bowling-server-without-redis). With one instance the gap is however long the process takes to come back. The server is bundled into one file, so start-up takes 1 to 2 s instead of 5 to 10.
 
 **Why raw WebSockets?**
 The contract asks for them, and replay by `seq` is all we need.
@@ -103,13 +119,13 @@ The stage only presents. The server never waits for it, and it can't change the 
 - `controller.js` decides which ball plays and which ball the page may show. The page holds the score until the result is clear, then shows the call, the score and the feed entry.
 - It never builds a backlog: at most one ball waits, and older ones go straight to the page. Skip, a hidden tab, motion off, a drawing error or a stalled browser all show the true score. Predictions always use the live match, so an over still locks on time.
 
-More in [animation.md](animation.md).
+More in [animation.md](docs/animation.md).
 
 ## Community matches
 
 Friendly matches are a second system beside the first. They have their own database, event channel, live address (`/ws/community`), rules engine and pages, all in folders called `community`. They share sign-in, the rate limiter and the animation stage. If their database is missing or down, only they are off.
 
-A match is a set-up and a numbered list of events. One pure function turns that into the score, on the server and in the browser. A correction is one more event. More in [community-scoring.md](community-scoring.md).
+A match is a set-up and a numbered list of events. One pure function turns that into the score, on the server and in the browser. A correction is one more event. More in [community-scoring.md](docs/community-scoring.md).
 
 The phone keeps its own queue, so scoring goes on without signal. The server checks permission, order and the rules, saves, then tells viewers.
 
